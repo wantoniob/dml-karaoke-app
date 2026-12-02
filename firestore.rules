@@ -1,0 +1,409 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email is string && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'witoba@gmail.com';
+    }
+
+    function myEmailKey() {
+      return request.auth.token.email.lower()
+        .replace('@', '_AT_')
+        .replace('\\.', '_DOT_')
+        .replace('[^a-zA-Z0-9_\\-]', '_');
+    }
+
+    function moderatorDocPath() {
+      return /databases/$(database)/documents/moderators/$(myEmailKey());
+    }
+
+    function isActiveModerator() {
+      return isVerifiedUser()
+        && exists(moderatorDocPath())
+        && get(moderatorDocPath()).data.active == true;
+    }
+
+    function hasModPermission(permKey) {
+      return isActiveModerator()
+        && get(moderatorDocPath()).data.permissions[permKey] == true;
+    }
+
+    function canManageQueue() {
+      return isSuperAdmin() || hasModPermission('manageQueue');
+    }
+
+    function canManageSongs() {
+      return isSuperAdmin() || hasModPermission('manageSongs');
+    }
+
+    function canManageBranding() {
+      return isSuperAdmin() || hasModPermission('manageBranding');
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
+          'overlayOpacity', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
+          'overlayOpacity', 'updatedAt', 'updatedBy'
+        ])
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60
+        && data.subtitle is string && data.subtitle.size() <= 100
+        && data.logoUrl is string && data.logoUrl.size() <= 280000
+        && data.backgroundUrl is string && data.backgroundUrl.size() <= 350000
+        && data.overlayOpacity is number && data.overlayOpacity >= 0.4 && data.overlayOpacity <= 0.95
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidSong(data) {
+      return data.keys().hasAll([
+          'title', 'artist', 'language', 'genre', 'isAvailable',
+          'currentQueueId', 'currentSingerName', 'requestCount',
+          'performedCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'artist', 'language', 'genre', 'isAvailable',
+          'currentQueueId', 'currentSingerName', 'requestCount',
+          'performedCount', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 40
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 50
+        && data.isAvailable is bool
+        && data.currentQueueId is string && data.currentQueueId.size() <= 128
+        && data.currentSingerName is string && data.currentSingerName.size() <= 80
+        && data.requestCount is int && data.requestCount >= 0 && data.requestCount <= 1000000
+        && data.performedCount is int && data.performedCount >= 0 && data.performedCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQueueEntry(data) {
+      return data.keys().hasAll([
+          'songId', 'songTitle', 'songArtist', 'songLanguage', 'songGenre',
+          'singerName', 'status', 'handledBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'songId', 'songTitle', 'songArtist', 'songLanguage', 'songGenre',
+          'singerName', 'status', 'handledBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.songId)
+        && data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 140
+        && data.songArtist is string && data.songArtist.size() >= 1 && data.songArtist.size() <= 120
+        && data.songLanguage is string && data.songLanguage.size() >= 1 && data.songLanguage.size() <= 40
+        && data.songGenre is string && data.songGenre.size() >= 1 && data.songGenre.size() <= 50
+        && data.singerName is string && data.singerName.size() >= 2 && data.singerName.size() <= 80
+        && data.status in ['waiting', 'singing', 'completed', 'cancelled']
+        && data.handledBy is string && data.handledBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPermissionsMap(perms) {
+      return perms is map
+        && perms.keys().hasAll(['manageQueue', 'manageSongs', 'manageBranding', 'viewStats'])
+        && perms.keys().hasOnly(['manageQueue', 'manageSongs', 'manageBranding', 'viewStats'])
+        && perms.manageQueue is bool
+        && perms.manageSongs is bool
+        && perms.manageBranding is bool
+        && perms.viewStats is bool;
+    }
+
+    function isValidModerator(data) {
+      return data.keys().hasAll([
+          'email', 'displayName', 'role', 'active', 'permissions',
+          'addedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email', 'displayName', 'role', 'active', 'permissions',
+          'addedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['moderator', 'admin']
+        && data.active is bool
+        && isValidPermissionsMap(data.permissions)
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoUrl', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoUrl', 'lastLoginAt'])
+        && isValidId(data.uid) && data.uid == uid
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && data.lastLoginAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Public App Settings (/settings/app)
+    match /settings/{settingId} {
+      allow get: if settingId == 'app';
+      allow list: if false;
+      allow create: if settingId == 'app'
+        && isVerifiedUser()
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && canManageBranding();
+      allow update: if settingId == 'app'
+        && isVerifiedUser()
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
+          'overlayOpacity', 'updatedAt', 'updatedBy'
+        ])
+        && canManageBranding();
+      allow delete: if false;
+    }
+
+    // 2. Public Song Catalog (/songs/{songId})
+    match /songs/{songId} {
+      allow get: if isValidId(songId);
+      allow list: if resource.data.title is string;
+
+      allow create: if isValidId(songId)
+        && isVerifiedUser()
+        && isValidSong(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().isAvailable == true
+        && incoming().currentQueueId == ''
+        && incoming().currentSingerName == ''
+        && incoming().requestCount == 0
+        && incoming().performedCount == 0
+        && canManageSongs();
+
+      allow update: if isValidId(songId)
+        && isValidSong(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1 (Public Guest): Atomically lock an available song when creating a queue entry
+          (
+            existing().isAvailable == true
+            && incoming().isAvailable == false
+            && isValidId(incoming().currentQueueId)
+            && incoming().currentSingerName.size() >= 2
+            && incoming().requestCount == existing().requestCount + 1
+            && incoming().performedCount == existing().performedCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isAvailable', 'currentQueueId', 'currentSingerName', 'requestCount', 'updatedAt'
+            ])
+            && existsAfter(/databases/$(database)/documents/queue/$(incoming().currentQueueId))
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().currentQueueId)).data.songId == songId
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().currentQueueId)).data.status == 'waiting'
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().currentQueueId)).data.singerName == incoming().currentSingerName
+          )
+          ||
+          // Action 2 (Queue Staff): Release a song (completed or cancelled)
+          (
+            isVerifiedUser()
+            && incoming().isAvailable == true
+            && incoming().currentQueueId == ''
+            && incoming().currentSingerName == ''
+            && incoming().requestCount == existing().requestCount
+            && (
+              incoming().performedCount == existing().performedCount
+              || incoming().performedCount == existing().performedCount + 1
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isAvailable', 'currentQueueId', 'currentSingerName', 'performedCount', 'updatedAt'
+            ])
+            && canManageQueue()
+          )
+          ||
+          // Action 3 (Catalog Staff): Update song metadata or force availability
+          (
+            isVerifiedUser()
+            && incoming().requestCount == existing().requestCount
+            && incoming().performedCount == existing().performedCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'artist', 'language', 'genre',
+              'isAvailable', 'currentQueueId', 'currentSingerName', 'updatedAt'
+            ])
+            && canManageSongs()
+          )
+        );
+
+      allow delete: if isValidId(songId)
+        && isVerifiedUser()
+        && canManageSongs();
+    }
+
+    // 3. Public Live Waiting Queue (/queue/{queueId})
+    match /queue/{queueId} {
+      allow get: if isValidId(queueId);
+      allow list: if resource.data.status in ['waiting', 'singing', 'completed', 'cancelled'];
+
+      // Public guest reservation (no login required, strictly atomic with song lock & catalog consistency)
+      allow create: if isValidId(queueId)
+        && isValidQueueEntry(incoming())
+        && incoming().status == 'waiting'
+        && incoming().handledBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/songs/$(incoming().songId))
+        && get(/databases/$(database)/documents/songs/$(incoming().songId)).data.isAvailable == true
+        && get(/databases/$(database)/documents/songs/$(incoming().songId)).data.title == incoming().songTitle
+        && get(/databases/$(database)/documents/songs/$(incoming().songId)).data.artist == incoming().songArtist
+        && getAfter(/databases/$(database)/documents/songs/$(incoming().songId)).data.isAvailable == false
+        && getAfter(/databases/$(database)/documents/songs/$(incoming().songId)).data.currentQueueId == queueId;
+
+      allow update: if isValidId(queueId)
+        && isVerifiedUser()
+        && isValidQueueEntry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().songId == existing().songId
+        && incoming().songTitle == existing().songTitle
+        && incoming().songArtist == existing().songArtist
+        && incoming().songLanguage == existing().songLanguage
+        && incoming().songGenre == existing().songGenre
+        && incoming().singerName == existing().singerName
+        && incoming().handledBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'handledBy', 'updatedAt'])
+        && (
+          // Action 1: Call singer to stage (waiting -> singing)
+          (
+            existing().status == 'waiting'
+            && incoming().status == 'singing'
+            && canManageQueue()
+          )
+          ||
+          // Action 2: Mark as performed & atomically release song (waiting|singing -> completed)
+          (
+            existing().status in ['waiting', 'singing']
+            && incoming().status == 'completed'
+            && canManageQueue()
+            && (
+              !exists(/databases/$(database)/documents/songs/$(existing().songId))
+              || getAfter(/databases/$(database)/documents/songs/$(existing().songId)).data.isAvailable == true
+            )
+          )
+          ||
+          // Action 3: Cancel turn & atomically release song (waiting|singing -> cancelled)
+          (
+            existing().status in ['waiting', 'singing']
+            && incoming().status == 'cancelled'
+            && canManageQueue()
+            && (
+              !exists(/databases/$(database)/documents/songs/$(existing().songId))
+              || getAfter(/databases/$(database)/documents/songs/$(existing().songId)).data.isAvailable == true
+            )
+          )
+          ||
+          // Action 4: Super Admin override for terminal states
+          isSuperAdmin()
+        );
+
+      allow delete: if isValidId(queueId) && isSuperAdmin();
+    }
+
+    // 4. Moderators Registry (/moderators/{emailKey}) — PII Isolated
+    match /moderators/{emailKey} {
+      allow get: if isValidId(emailKey)
+        && isVerifiedUser()
+        && (isSuperAdmin() || emailKey == myEmailKey());
+
+      allow list: if isSuperAdmin() && resource.data.email is string;
+
+      allow create: if isValidId(emailKey)
+        && isSuperAdmin()
+        && isValidModerator(incoming())
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(emailKey)
+        && isSuperAdmin()
+        && isValidModerator(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'active', 'permissions', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(emailKey) && isSuperAdmin();
+    }
+
+    // 5. Staff Profiles (/staffProfiles/{uid}) — PII Isolated
+    match /staffProfiles/{uid} {
+      allow get: if isValidId(uid)
+        && isVerifiedUser()
+        && (request.auth.uid == uid || isSuperAdmin());
+
+      allow list: if isSuperAdmin() && resource.data.uid is string;
+
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidStaffProfile(incoming(), uid)
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().lastLoginAt == request.time
+        && (isSuperAdmin() || isActiveModerator());
+
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidStaffProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().lastLoginAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoUrl', 'lastLoginAt'
+        ])
+        && (isSuperAdmin() || isActiveModerator());
+
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+  }
+}

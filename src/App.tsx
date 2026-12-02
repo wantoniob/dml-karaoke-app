@@ -1,0 +1,330 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ListMusic, Loader2, Mic2, Shield } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { KaraokeProvider, useKaraoke } from './context/KaraokeContext';
+import { PublicCatalogView } from './components/PublicCatalogView';
+import { LiveQueueView } from './components/LiveQueueView';
+import { ConfirmTurnSheet } from './components/ConfirmTurnSheet';
+import { AdminPanel } from './components/admin/AdminPanel';
+import type { Song } from './types/karaoke';
+
+type MainView = 'catalog' | 'queue' | 'admin';
+
+const SINGER_NAME_STORAGE_KEY = 'kraoke_dml_singer_name';
+const MY_TURNS_STORAGE_KEY = 'kraoke_dml_my_turns';
+
+const KaraokeShell: React.FC = () => {
+  const { settings, songs, queue, dataLoading, isCatalogEmptyInDb, access } = useKaraoke();
+
+  const [view, setView] = useState<MainView>('catalog');
+  const [selectedSong, setSelectedSong] = useState<Song | null>(null);
+  const [logoError, setLogoError] = useState(false);
+
+  const [singerName, setSingerName] = useState<string>(() => {
+    try {
+      return localStorage.getItem(SINGER_NAME_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [myTurnIds, setMyTurnIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(MY_TURNS_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [settings.logoUrl]);
+
+  const handleSingerNameChange = (next: string) => {
+    setSingerName(next);
+    try {
+      localStorage.setItem(SINGER_NAME_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage quota issues
+    }
+  };
+
+  const handleReservedSuccess = (queueId: string) => {
+    setMyTurnIds((prev) => {
+      const updated = [queueId, ...prev].slice(0, 20);
+      try {
+        localStorage.setItem(MY_TURNS_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore
+      }
+      return updated;
+    });
+  };
+
+  const activeQueueCount = useMemo(
+    () => queue.filter((q) => q.status === 'waiting' || q.status === 'singing').length,
+    [queue]
+  );
+
+  const waitingCount = useMemo(
+    () => queue.filter((q) => q.status === 'waiting').length,
+    [queue]
+  );
+
+  const overlay = Math.min(0.95, Math.max(0.45, settings.overlayOpacity || 0.82));
+
+  return (
+    <div className="min-h-screen relative text-[#F5F5F2] flex flex-col">
+      {/* Configurable Full-Viewport Background Image with Measured Contrast Scrim */}
+      <div className="fixed inset-0 z-0 pointer-events-none bg-[#0A0A0C]">
+        {settings.backgroundUrl && (
+          <img
+            src={settings.backgroundUrl}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center"
+          />
+        )}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `linear-gradient(180deg, rgba(10,10,12,${Math.max(
+              0.5,
+              overlay - 0.08
+            )}) 0%, rgba(10,10,12,${overlay}) 42%, rgba(10,10,12,0.96) 100%)`,
+          }}
+        />
+      </div>
+
+      {/* Top Navigation Bar — 3-Zone Contract on Desktop, Compact 52px on Mobile */}
+      <header className="sticky top-0 z-30 h-[52px] sm:h-16 bg-[#0A0A0C]/85 backdrop-blur-md border-b border-white/8">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => setView('catalog')}
+            className="font-display text-2xl font-extrabold tracking-wide text-white hover:text-[#E5C92A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {settings.appName}
+          </button>
+
+          {/* Zone 2: Clean Single-Line Nav Links (Desktop) */}
+          <nav
+            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            aria-label="Navegación principal"
+          >
+            <button
+              type="button"
+              onClick={() => setView('catalog')}
+              className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                view === 'catalog'
+                  ? 'text-[#E5C92A] border-[#E5C92A]'
+                  : 'text-[#A3A3A0] border-transparent hover:text-white'
+              }`}
+            >
+              Catálogo
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('queue')}
+              className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                view === 'queue'
+                  ? 'text-[#E5C92A] border-[#E5C92A]'
+                  : 'text-[#A3A3A0] border-transparent hover:text-white'
+              }`}
+            >
+              Lista de espera ({activeQueueCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('admin')}
+              className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                view === 'admin'
+                  ? 'text-[#E5C92A] border-[#E5C92A]'
+                  : 'text-[#A3A3A0] border-transparent hover:text-white'
+              }`}
+            >
+              {access.isAuthorizedStaff ? 'Panel Admin' : 'Admin'}
+            </button>
+          </nav>
+
+          {/* Zone 3: Single Primary Contextual Action */}
+          <div className="shrink-0">
+            {view === 'catalog' ? (
+              <button
+                type="button"
+                onClick={() => setView('queue')}
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                Ver cola ({activeQueueCount})
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setView('catalog')}
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                Pedir canción
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 md:pb-12 space-y-6 sm:space-y-8">
+        {/* Brand Identity Hero Banner (Logo + Name + Subtitle) */}
+        <section className="flex items-center gap-4 sm:gap-5">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#141418]/90 border border-[#E5C92A]/40 overflow-hidden flex items-center justify-center shrink-0 shadow-lg">
+            {settings.logoUrl && !logoError ? (
+              <img
+                src={settings.logoUrl}
+                alt={`Logo de ${settings.appName}`}
+                referrerPolicy="no-referrer"
+                onError={() => setLogoError(true)}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <Mic2 className="w-8 h-8 text-[#E5C92A]" aria-hidden="true" />
+            )}
+          </div>
+
+          <div className="min-w-0 space-y-1">
+            <h1
+              className="font-display text-3xl sm:text-5xl font-extrabold tracking-wide text-white leading-none"
+              style={{ textWrap: 'balance' }}
+            >
+              {settings.appName}
+            </h1>
+            {settings.subtitle && (
+              <p className="text-sm sm:text-base font-medium text-[#E5C92A] truncate">
+                {settings.subtitle}
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Active View Content */}
+        {dataLoading ? (
+          <div className="bg-[#141418]/90 border border-white/10 rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
+            <Loader2 className="w-6 h-6 text-[#E5C92A] animate-spin" />
+            <p className="text-xs text-[#A3A3A0]">Conectando con el turnero en vivo...</p>
+          </div>
+        ) : (
+          <>
+            {view === 'catalog' && (
+              <PublicCatalogView
+                songs={songs}
+                queue={queue}
+                singerName={singerName}
+                onSingerNameChange={handleSingerNameChange}
+                onSelectSong={(song) => setSelectedSong(song)}
+                onOpenQueue={() => setView('queue')}
+                isCatalogEmptyInDb={isCatalogEmptyInDb}
+                onOpenAdmin={() => setView('admin')}
+              />
+            )}
+
+            {view === 'queue' && (
+              <LiveQueueView
+                queue={queue}
+                myTurnIds={myTurnIds}
+                onGoToCatalog={() => setView('catalog')}
+              />
+            )}
+
+            {view === 'admin' && <AdminPanel />}
+          </>
+        )}
+      </main>
+
+      {/* Desktop Quiet Footer */}
+      <footer className="hidden md:block relative z-10 border-t border-white/8 bg-[#0A0A0C]/75">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between text-xs text-[#8C8C96]">
+          <span>{settings.appName} · Turnero en tiempo real</span>
+          <button
+            type="button"
+            onClick={() => setView('admin')}
+            className="hover:text-[#E5C92A] transition-colors cursor-pointer"
+          >
+            Acceso Administrativo
+          </button>
+        </div>
+      </footer>
+
+      {/* Mobile Fixed Bottom Tab Bar (58px + safe area; strictly within 15% sticky height cap) */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D11]/95 backdrop-blur-md border-t border-white/10 pb-safe"
+        aria-label="Navegación móvil"
+      >
+        <div className="grid grid-cols-3 h-[58px] items-center">
+          <button
+            type="button"
+            onClick={() => setView('catalog')}
+            className={`h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+              view === 'catalog' ? 'text-[#E5C92A]' : 'text-[#8C8C96]'
+            }`}
+          >
+            <ListMusic className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-semibold tracking-tight leading-none">Catálogo</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setView('queue')}
+            className={`h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+              view === 'queue' ? 'text-[#E5C92A]' : 'text-[#8C8C96]'
+            }`}
+          >
+            <Mic2 className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-semibold tracking-tight leading-none">
+              Cola ({activeQueueCount})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setView('admin')}
+            className={`h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+              view === 'admin' ? 'text-[#E5C92A]' : 'text-[#8C8C96]'
+            }`}
+          >
+            <Shield className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-semibold tracking-tight leading-none">Admin</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Turn Confirmation Bottom Sheet / Modal */}
+      <ConfirmTurnSheet
+        song={selectedSong}
+        singerName={singerName}
+        onSingerNameChange={handleSingerNameChange}
+        waitingCount={waitingCount}
+        isCatalogEmptyInDb={isCatalogEmptyInDb}
+        onClose={() => {
+          const hadReserved = selectedSong && !songs.find((s) => s.id === selectedSong.id)?.isAvailable;
+          setSelectedSong(null);
+          if (hadReserved) {
+            setView('queue');
+          }
+        }}
+        onReservedSuccess={(queueId) => {
+          handleReservedSuccess(queueId);
+        }}
+      />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <KaraokeProvider>
+        <KaraokeShell />
+      </KaraokeProvider>
+    </ErrorBoundary>
+  );
+}

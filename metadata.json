@@ -1,0 +1,6 @@
+{
+  "name": "K-RAOKE DML",
+  "description": "Turnero móvil de karaoke en tiempo real con catálogo interactivo, lista de espera en vivo y panel administrativo con Google SSO.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

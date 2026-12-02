@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Public branding and appearance configuration for K-RAOKE DML.",
+      "type": "object",
+      "properties": {
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the karaoke application."
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Event subtitle or tagline displayed in the hero section."
+        },
+        "logoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280000,
+          "description": "Logo image URL or compressed base64 data URI."
+        },
+        "backgroundUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 350000,
+          "description": "Background image URL or compressed base64 data URI."
+        },
+        "overlayOpacity": {
+          "type": "number",
+          "description": "Dark scrim opacity over the background image (0.4 to 0.95)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last branding update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the staff member who last updated settings."
+        }
+      },
+      "required": [
+        "appName",
+        "subtitle",
+        "logoUrl",
+        "backgroundUrl",
+        "overlayOpacity",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Song": {
+      "title": "Song",
+      "description": "A song in the karaoke catalog with real-time availability lock status.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Song title."
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Band or artist name."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Song language (e.g., Español, Inglés)."
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Musical genre."
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Whether the song is currently available to reserve."
+        },
+        "currentQueueId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Active queue entry ID locking this song, or empty string when available."
+        },
+        "currentSingerName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Display name of the singer holding the active lock, or empty string."
+        },
+        "requestCount": {
+          "type": "number",
+          "description": "Total number of times this song has been requested."
+        },
+        "performedCount": {
+          "type": "number",
+          "description": "Total number of times this song was marked as performed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the song was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "title",
+        "artist",
+        "language",
+        "genre",
+        "isAvailable",
+        "currentQueueId",
+        "currentSingerName",
+        "requestCount",
+        "performedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QueueEntry": {
+      "title": "QueueEntry",
+      "description": "A live karaoke turn reservation in the waiting list or performance history.",
+      "type": "object",
+      "properties": {
+        "songId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the reserved song."
+        },
+        "songTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Snapshot of the song title."
+        },
+        "songArtist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot of the artist name."
+        },
+        "songLanguage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Snapshot of the song language."
+        },
+        "songGenre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Snapshot of the song genre."
+        },
+        "singerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Public stage alias entered by the singer."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "singing", "completed", "cancelled"],
+          "description": "Lifecycle status of the karaoke turn."
+        },
+        "handledBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of staff member who last changed status, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the turn was reserved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last status change."
+        }
+      },
+      "required": [
+        "songId",
+        "songTitle",
+        "songArtist",
+        "songLanguage",
+        "songGenre",
+        "singerName",
+        "status",
+        "handledBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Moderator": {
+      "title": "Moderator",
+      "description": "Authorized Google SSO moderator and granular permission assignments (PII isolated).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Authorized Google email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display label for the moderator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["moderator", "admin"],
+          "description": "Staff role level."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether moderator access is currently enabled."
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Granular booleans: manageQueue, manageSongs, manageBranding, viewStats."
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the Super Admin who created the moderator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "role",
+        "active",
+        "permissions",
+        "addedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Authenticated staff profile record with last SSO login timestamp (PII isolated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "Verified Google email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Google account display name."
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Google profile photo URL."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of most recent SSO sign-in."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoUrl",
+        "lastLoginAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Singleton branding document stored at /settings/app."
+    },
+    "/songs/{songId}": {
+      "schema": { "$ref": "#/entities/Song" },
+      "description": "Karaoke song catalog with real-time availability state."
+    },
+    "/queue/{queueId}": {
+      "schema": { "$ref": "#/entities/QueueEntry" },
+      "description": "Live karaoke waiting list and performed history."
+    },
+    "/moderators/{emailKey}": {
+      "schema": { "$ref": "#/entities/Moderator" },
+      "description": "Authorized moderators keyed by encoded lowercase email."
+    },
+    "/staffProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/StaffProfile" },
+      "description": "Staff Google SSO login profiles strictly restricted to owner and Super Admin."
+    }
+  }
+}
