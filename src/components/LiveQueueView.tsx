@@ -85,7 +85,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="text-xs font-semibold text-[#E5C92A]">
-                      Interpretando en vivo
+                      Interpretando en vivo · Bloque {entry.blockNumber}
                       {myTurnIds.includes(entry.id) ? ' · Tu turno' : ''}
                     </p>
                     <p className="font-display text-2xl sm:text-3xl font-bold text-white truncate">
@@ -167,7 +167,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                         )}
                       </div>
                       <p className="text-xs text-[#A3A3A0] truncate">
-                        {entry.songTitle} · {entry.songArtist}
+                        Bloque {entry.blockNumber} · {entry.songTitle} · {entry.songArtist}
                       </p>
                     </div>
 

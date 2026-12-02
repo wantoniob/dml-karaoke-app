@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Mic2, Search, User, X, SlidersHorizontal, ArrowRight, Lock, Music2 } from 'lucide-react';
-import type { QueueEntry, Song } from '../types/karaoke';
+import { Mic2, Search, User, X, SlidersHorizontal, ArrowRight, Lock, Music2, Layers } from 'lucide-react';
+import type { BlockSummary, QueueEntry, Song } from '../types/karaoke';
 import { normalizeText } from '../utils/text';
 
 interface PublicCatalogViewProps {
   songs: Song[];
   queue: QueueEntry[];
+  blockSummaries: BlockSummary[];
+  nextAvailableBlock: BlockSummary | null;
+  allBlocksFull: boolean;
   singerName: string;
   onSingerNameChange: (name: string) => void;
   onSelectSong: (song: Song) => void;
@@ -17,6 +20,9 @@ interface PublicCatalogViewProps {
 export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
   songs,
   queue,
+  blockSummaries,
+  nextAvailableBlock,
+  allBlocksFull,
   singerName,
   onSingerNameChange,
   onSelectSong,
@@ -102,7 +108,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
     searchQuery.trim().length > 0 || selectedLanguage !== 'ALL' || selectedGenre !== 'ALL';
 
   const handleSongTap = (song: Song) => {
-    if (!song.isAvailable) return;
+    if (!song.isAvailable || allBlocksFull) return;
     if (singerName.trim().length < 2) {
       setNameWarning(true);
     } else {
@@ -134,9 +140,30 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
         </div>
       )}
 
+      {/* Blocks Full Banner */}
+      {!isCatalogEmptyInDb && allBlocksFull && (
+        <div className="bg-[#1C1814] border border-amber-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-amber-300">
+              Cupos completos en los bloques habilitados
+            </p>
+            <p className="text-xs text-[#C7C5B8] leading-relaxed">
+              Todos los cupos de los bloques abiertos ya están ocupados. Puedes explorar el repertorio y reservar en cuanto el animador habilite el siguiente bloque.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenQueue}
+            className="px-4 py-2.5 min-h-[44px] rounded-xl bg-white/10 text-white text-xs font-semibold whitespace-nowrap shrink-0 hover:bg-white/15 transition-colors cursor-pointer"
+          >
+            Ver lista de espera
+          </button>
+        </div>
+      )}
+
       {/* Desktop 2-column split: Left = Singer Registration + Live Stage Snapshot, Right = Dedicated Search & Catalog */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Sticky Column (Singer Name + Live Stage Summary) */}
+        {/* Left Sticky Column (Singer Name + Blocks + Live Stage Summary) */}
         <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
           {/* Step 1: Singer Name Input Card */}
           <section className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-5 space-y-3.5">
@@ -194,6 +221,47 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
             </p>
           </section>
 
+          {/* Karaoke Blocks Live Availability Card */}
+          <section className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+                <h3 className="font-display text-lg font-bold tracking-wide text-[#F5F5F2]">
+                  Bloques habilitados
+                </h3>
+              </div>
+              <span className="text-xs text-[#A3A3A0]">
+                {nextAvailableBlock
+                  ? `Abierto: Bloque ${nextAvailableBlock.blockNumber}`
+                  : 'Cupos llenos'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {blockSummaries.map((b) => (
+                <div
+                  key={b.blockNumber}
+                  className={`rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2 ${
+                    b.isFull
+                      ? 'bg-white/[0.02] border-white/8 text-[#8C8C96]'
+                      : nextAvailableBlock?.blockNumber === b.blockNumber
+                        ? 'bg-[#0B0B0E] border-[#E5C92A]/40 text-white'
+                        : 'bg-[#0B0B0E] border-white/8 text-[#D1D1CC]'
+                  }`}
+                >
+                  <span className="text-xs font-semibold">Bloque {b.blockNumber}</span>
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums ${
+                      b.isFull ? 'text-amber-400' : 'text-[#E5C92A]'
+                    }`}
+                  >
+                    {b.usedSlots}/{b.maxSlots}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* Compact Live Stage / Queue Snapshot */}
           <section className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -212,7 +280,9 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
 
             {currentOnStage ? (
               <div className="bg-[#0B0B0E] border border-[#E5C92A]/30 rounded-xl p-3.5 space-y-1">
-                <p className="text-xs font-semibold text-[#E5C92A]">Cantando ahora</p>
+                <p className="text-xs font-semibold text-[#E5C92A]">
+                  Cantando ahora · Bloque {currentOnStage.blockNumber}
+                </p>
                 <p className="text-base font-bold text-white truncate">{currentOnStage.singerName}</p>
                 <p className="text-xs text-[#A3A3A0] truncate">
                   {currentOnStage.songTitle} · {currentOnStage.songArtist}
@@ -389,11 +459,20 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                   <li key={song.id}>
                     <button
                       type="button"
+                      disabled={allBlocksFull}
                       onClick={() => handleSongTap(song)}
-                      className="w-full text-left px-4 sm:px-5 py-3.5 min-h-[64px] flex items-center justify-between gap-4 hover:bg-white/[0.04] active:bg-white/[0.07] transition-colors group focus:outline-none focus-visible:bg-white/[0.06] cursor-pointer"
+                      className={`w-full text-left px-4 sm:px-5 py-3.5 min-h-[64px] flex items-center justify-between gap-4 transition-colors group focus:outline-none ${
+                        allBlocksFull
+                          ? 'opacity-65 cursor-not-allowed'
+                          : 'hover:bg-white/[0.04] active:bg-white/[0.07] focus-visible:bg-white/[0.06] cursor-pointer'
+                      }`}
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <p className="text-[15px] font-semibold text-[#F5F5F2] group-hover:text-[#E5C92A] transition-colors truncate">
+                        <p
+                          className={`text-[15px] font-semibold text-[#F5F5F2] transition-colors truncate ${
+                            allBlocksFull ? '' : 'group-hover:text-[#E5C92A]'
+                          }`}
+                        >
                           {song.title}
                         </p>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#A3A3A0]">
@@ -408,10 +487,17 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                       </div>
 
                       <div className="shrink-0 flex items-center gap-2">
-                        <span className="px-3.5 py-2 rounded-xl bg-[#E5C92A]/12 text-[#E5C92A] group-hover:bg-[#E5C92A] group-hover:text-[#0A0A0C] text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1.5">
-                          <Mic2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          Pedir
-                        </span>
+                        {allBlocksFull ? (
+                          <span className="px-3 py-2 rounded-xl bg-white/6 text-[#8C8C96] text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
+                            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                            Cupo lleno
+                          </span>
+                        ) : (
+                          <span className="px-3.5 py-2 rounded-xl bg-[#E5C92A]/12 text-[#E5C92A] group-hover:bg-[#E5C92A] group-hover:text-[#0A0A0C] text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1.5">
+                            <Mic2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            Pedir
+                          </span>
+                        )}
                       </div>
                     </button>
                   </li>

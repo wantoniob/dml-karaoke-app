@@ -1,25 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Loader2, Mic2, Play, RotateCcw, Trash2, X } from 'lucide-react';
-import type { QueueEntry } from '../../types/karaoke';
+import { Check, Layers, Loader2, Mic2, Play, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import type { AppSettings, BlockSummary, QueueEntry } from '../../types/karaoke';
 import {
   completeOrCancelTurn,
   deleteQueueHistoryEntry,
   markTurnSinging,
+  updateBlockSettings,
 } from '../../services/karaokeService';
 import { formatRelativeTime } from '../../utils/text';
 
 interface AdminQueueTabProps {
   queue: QueueEntry[];
+  settings: AppSettings;
+  blockSummaries: BlockSummary[];
   staffUid: string;
   isSuperAdmin: boolean;
 }
 
 export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
   queue,
+  settings,
+  blockSummaries,
   staffUid,
   isSuperAdmin,
 }) => {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [enablingBlock, setEnablingBlock] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const { singing, waiting, history } = useMemo(() => {
@@ -34,6 +40,33 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
     h.sort((a, b) => (b.updatedAt?.toMillis() || 0) - (a.updatedAt?.toMillis() || 0));
     return { singing: s, waiting: w, history: h.slice(0, 25) };
   }, [queue]);
+
+  const handleEnableNextBlock = async () => {
+    if (settings.enabledBlocks >= 20) return;
+    setEnablingBlock(true);
+    setFeedback(null);
+    try {
+      const nextCount = settings.enabledBlocks + 1;
+      await updateBlockSettings(
+        {
+          songsPerBlock: settings.songsPerBlock,
+          enabledBlocks: nextCount,
+        },
+        staffUid
+      );
+      setFeedback({
+        type: 'ok',
+        text: `Bloque ${nextCount} habilitado (${settings.songsPerBlock} cupos nuevos disponibles en tiempo real).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'No se pudo habilitar el siguiente bloque.',
+      });
+    } finally {
+      setEnablingBlock(false);
+    }
+  };
 
   const handleAction = async (
     entry: QueueEntry,
@@ -55,7 +88,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
         await completeOrCancelTurn(entry, 'cancelled', staffUid);
         setFeedback({
           type: 'ok',
-          text: `Turno cancelado y "${entry.songTitle}" liberada al catálogo.`,
+          text: `Turno cancelado. "${entry.songTitle}" y su cupo en Bloque ${entry.blockNumber} fueron liberados.`,
         });
       }
     } catch (err) {
@@ -98,6 +131,60 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
         </div>
       )}
 
+      {/* Live Blocks Overview & Quick Unlock Control */}
+      <section className="bg-[#141418] border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Layers className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+            <h3 className="font-display text-lg font-bold tracking-wide text-white">
+              Estado de bloques ({settings.enabledBlocks} habilitados · {settings.songsPerBlock} canciones/bloque)
+            </h3>
+          </div>
+          {settings.enabledBlocks < 20 && (
+            <button
+              type="button"
+              disabled={enablingBlock}
+              onClick={handleEnableNextBlock}
+              className="self-start sm:self-auto px-3.5 py-2 min-h-[40px] rounded-xl bg-[#E5C92A]/15 hover:bg-[#E5C92A] text-[#E5C92A] hover:text-[#0A0A0C] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {enablingBlock ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Plus className="w-3.5 h-3.5" />
+              )}
+              Habilitar Bloque {settings.enabledBlocks + 1}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {blockSummaries.map((b) => (
+            <div
+              key={b.blockNumber}
+              className={`rounded-xl px-3.5 py-2.5 border flex items-center justify-between gap-2 ${
+                b.isFull
+                  ? 'bg-amber-500/8 border-amber-500/30'
+                  : 'bg-[#0B0B0E] border-white/8'
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-white">Bloque {b.blockNumber}</p>
+                <p className="text-[11px] text-[#8C8C96]">
+                  {b.isFull ? 'Completo' : `${b.remainingSlots} libres`}
+                </p>
+              </div>
+              <span
+                className={`font-mono text-sm font-bold tabular-nums ${
+                  b.isFull ? 'text-amber-400' : 'text-[#E5C92A]'
+                }`}
+              >
+                {b.usedSlots}/{b.maxSlots}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Currently Singing Section */}
       <section className="bg-[#141418] border border-[#E5C92A]/35 rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
@@ -128,7 +215,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                       {entry.songTitle} · {entry.songArtist}
                     </p>
                     <p className="text-xs text-[#8C8C96]">
-                      {entry.songLanguage} · {entry.songGenre} · {formatRelativeTime(entry.createdAt?.toDate())}
+                      Bloque {entry.blockNumber} · {entry.songLanguage} · {entry.songGenre} · {formatRelativeTime(entry.createdAt?.toDate())}
                     </p>
                   </div>
 
@@ -195,7 +282,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                         {entry.songTitle} · {entry.songArtist}
                       </p>
                       <p className="text-xs text-[#8C8C96]">
-                        {entry.songLanguage} · {entry.songGenre} · {formatRelativeTime(entry.createdAt?.toDate())}
+                        <span className="text-[#E5C92A] font-medium">Bloque {entry.blockNumber}</span> · {entry.songLanguage} · {entry.songGenre} · {formatRelativeTime(entry.createdAt?.toDate())}
                       </p>
                     </div>
                   </div>
@@ -259,7 +346,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                     {entry.singerName} — {entry.songTitle}
                   </p>
                   <p className="text-[#8C8C96] truncate">
-                    {entry.songArtist} ·{' '}
+                    Bloque {entry.blockNumber} · {entry.songArtist} ·{' '}
                     <span
                       className={
                         entry.status === 'completed' ? 'text-emerald-400' : 'text-amber-400'

@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, Mic2, User, X } from 'lucide-react';
-import type { Song } from '../types/karaoke';
-import { reserveSongTurn } from '../services/karaokeService';
+import type { BlockSummary, Song } from '../types/karaoke';
+import { reserveSongTurn, type ReservationResult } from '../services/karaokeService';
 
 interface ConfirmTurnSheetProps {
   song: Song | null;
   singerName: string;
   onSingerNameChange: (name: string) => void;
   waitingCount: number;
+  nextAvailableBlock: BlockSummary | null;
+  allBlocksFull: boolean;
   isCatalogEmptyInDb: boolean;
   onClose: () => void;
   onReservedSuccess: (queueId: string, songTitle: string) => void;
@@ -18,24 +20,27 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
   singerName,
   onSingerNameChange,
   waitingCount,
+  nextAvailableBlock,
+  allBlocksFull,
   isCatalogEmptyInDb,
   onClose,
   onReservedSuccess,
 }) => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [confirmedTurnId, setConfirmedTurnId] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<ReservationResult | null>(null);
 
   useEffect(() => {
     setErrorMsg(null);
-    setConfirmedTurnId(null);
+    setConfirmed(null);
     setSubmitting(false);
   }, [song?.id]);
 
   if (!song) return null;
 
   const trimmedName = singerName.trim();
-  const canConfirm = trimmedName.length >= 2 && !submitting && !isCatalogEmptyInDb;
+  const canConfirm =
+    trimmedName.length >= 2 && !submitting && !isCatalogEmptyInDb && !allBlocksFull;
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,17 +54,21 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
       );
       return;
     }
+    if (allBlocksFull) {
+      setErrorMsg('Los cupos de los bloques habilitados están completos en este momento.');
+      return;
+    }
 
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const queueId = await reserveSongTurn(song, trimmedName);
-      setConfirmedTurnId(queueId);
-      onReservedSuccess(queueId, song.title);
+      const result = await reserveSongTurn(song, trimmedName, nextAvailableBlock?.blockNumber);
+      setConfirmed(result);
+      onReservedSuccess(result.queueId, song.title);
     } catch (err) {
       const raw = err instanceof Error ? err.message : 'No se pudo confirmar tu turno.';
       if (raw.includes('permission') || raw.includes('PERMISSION_DENIED')) {
-        setErrorMsg('Esta canción ya fue tomada o no está disponible en este momento.');
+        setErrorMsg('Esta canción ya fue tomada o el bloque alcanzó su cupo máximo.');
       } else {
         setErrorMsg(raw);
       }
@@ -82,7 +91,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
         {/* Mobile grab handle */}
         <div className="w-10 h-1.5 rounded-full bg-white/15 mx-auto mb-4 sm:hidden" />
 
-        {confirmedTurnId ? (
+        {confirmed ? (
           <div className="text-center py-4 space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-8 h-8" />
@@ -95,7 +104,9 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
                 ¡Turno confirmado!
               </h3>
               <p className="text-sm text-[#A3A3A0]">
-                <strong className="text-[#E5C92A]">{trimmedName}</strong>, quedaste en la lista de espera con:
+                <strong className="text-[#E5C92A]">{trimmedName}</strong>, quedaste en el{' '}
+                <strong className="text-white">Bloque {confirmed.blockNumber}</strong> (cupo{' '}
+                {confirmed.slotNumber} de {confirmed.songsPerBlock}):
               </p>
             </div>
             <div className="bg-[#0B0B0E] border border-white/10 rounded-2xl p-4">
@@ -142,7 +153,11 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
 
             {/* Selected Song Summary */}
             <div className="bg-[#0B0B0E] border border-white/10 rounded-2xl p-4 space-y-1">
-              <p className="text-xs font-medium text-[#E5C92A]">Canción seleccionada</p>
+              <p className="text-xs font-medium text-[#E5C92A]">
+                {nextAvailableBlock
+                  ? `Bloque ${nextAvailableBlock.blockNumber} · Cupo ${nextAvailableBlock.usedSlots + 1} de ${nextAvailableBlock.maxSlots}`
+                  : 'Sin cupos en los bloques habilitados'}
+              </p>
               <p className="text-base font-bold text-white leading-snug">{song.title}</p>
               <p className="text-xs text-[#A3A3A0]">
                 {song.artist} · {song.language} · {song.genre}

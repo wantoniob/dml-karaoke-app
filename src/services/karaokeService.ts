@@ -16,11 +16,23 @@ import { DEFAULT_APP_SETTINGS, INITIAL_SONGS_CATALOG, type SeedSongInput } from 
 import type { AppSettings, ModeratorPermissions, QueueEntry, Song } from '../types/karaoke';
 import { encodeEmailKey, generateSafeId, normalizeText } from '../utils/text';
 
+export interface ReservationResult {
+  queueId: string;
+  blockNumber: number;
+  slotNumber: number;
+  songsPerBlock: number;
+}
+
 /**
- * Atomically reserves an available song and creates a queue turn entry.
+ * Atomically reserves an available song, assigns it to the first enabled karaoke block
+ * with remaining capacity, and creates a queue turn entry.
  * Works for unauthenticated public guests without login.
  */
-export async function reserveSongTurn(song: Song, singerName: string): Promise<string> {
+export async function reserveSongTurn(
+  song: Song,
+  singerName: string,
+  preferredBlockNumber?: number
+): Promise<ReservationResult> {
   const cleanName = singerName.trim().slice(0, 80);
   if (cleanName.length < 2) {
     throw new Error('Por favor escribe tu nombre (mínimo 2 caracteres).');
@@ -29,16 +41,74 @@ export async function reserveSongTurn(song: Song, singerName: string): Promise<s
   const queueId = generateSafeId('turn');
   const songRef = doc(db, 'songs', song.id);
   const queueRef = doc(db, 'queue', queueId);
+  const settingsRef = doc(db, 'settings', 'app');
 
   try {
-    await runTransaction(db, async (tx) => {
-      const songSnap = await tx.get(songRef);
+    return await runTransaction(db, async (tx) => {
+      const [settingsSnap, songSnap] = await Promise.all([
+        tx.get(settingsRef),
+        tx.get(songRef),
+      ]);
+
       if (!songSnap.exists()) {
         throw new Error('La canción ya no está disponible en el catálogo.');
       }
       const current = songSnap.data() as Omit<Song, 'id'>;
       if (!current.isAvailable) {
         throw new Error('Esta canción acaba de ser reservada por otro cantante.');
+      }
+
+      const rawSettings = settingsSnap.exists() ? settingsSnap.data() : {};
+      const songsPerBlock =
+        typeof rawSettings.songsPerBlock === 'number' && rawSettings.songsPerBlock >= 1
+          ? Math.min(50, Math.floor(rawSettings.songsPerBlock))
+          : DEFAULT_APP_SETTINGS.songsPerBlock;
+      const enabledBlocks =
+        typeof rawSettings.enabledBlocks === 'number' && rawSettings.enabledBlocks >= 1
+          ? Math.min(20, Math.floor(rawSettings.enabledBlocks))
+          : DEFAULT_APP_SETTINGS.enabledBlocks;
+      const sessionId =
+        typeof rawSettings.sessionId === 'string' && rawSettings.sessionId.trim().length > 0
+          ? rawSettings.sessionId.trim()
+          : DEFAULT_APP_SETTINGS.sessionId;
+
+      // Build candidate block search order (preferred first if valid, then 1..enabledBlocks)
+      const order: number[] = [];
+      if (
+        preferredBlockNumber &&
+        preferredBlockNumber >= 1 &&
+        preferredBlockNumber <= enabledBlocks
+      ) {
+        order.push(preferredBlockNumber);
+      }
+      for (let b = 1; b <= enabledBlocks; b++) {
+        if (!order.includes(b)) order.push(b);
+      }
+
+      let chosenBlock: number | null = null;
+      let chosenUsed = 0;
+      let chosenExists = false;
+      let chosenCounterRef = doc(db, 'blockCounters', `${sessionId}_b1`);
+
+      for (const b of order) {
+        const cRef = doc(db, 'blockCounters', `${sessionId}_b${b}`);
+        const cSnap = await tx.get(cRef);
+        const used = cSnap.exists() ? Number(cSnap.data().usedSlots || 0) : 0;
+        if (used < songsPerBlock) {
+          chosenBlock = b;
+          chosenUsed = used;
+          chosenExists = cSnap.exists();
+          chosenCounterRef = cRef;
+          break;
+        }
+      }
+
+      if (chosenBlock === null) {
+        throw new Error(
+          `Los ${enabledBlocks} ${
+            enabledBlocks === 1 ? 'bloque habilitado está lleno' : 'bloques habilitados están llenos'
+          } (${songsPerBlock} canciones por bloque). Espera a que el administrador habilite un nuevo bloque.`
+        );
       }
 
       tx.set(queueRef, {
@@ -50,6 +120,8 @@ export async function reserveSongTurn(song: Song, singerName: string): Promise<s
         singerName: cleanName,
         status: 'waiting',
         handledBy: '',
+        blockNumber: chosenBlock,
+        sessionId,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -61,14 +133,37 @@ export async function reserveSongTurn(song: Song, singerName: string): Promise<s
         requestCount: (current.requestCount || 0) + 1,
         updatedAt: serverTimestamp(),
       });
-    });
 
-    return queueId;
+      if (chosenExists) {
+        tx.update(chosenCounterRef, {
+          usedSlots: chosenUsed + 1,
+          lastQueueId: queueId,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(chosenCounterRef, {
+          sessionId,
+          blockNumber: chosenBlock,
+          usedSlots: 1,
+          lastQueueId: queueId,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      return {
+        queueId,
+        blockNumber: chosenBlock,
+        slotNumber: chosenUsed + 1,
+        songsPerBlock,
+      };
+    });
   } catch (error) {
     if (
       error instanceof Error &&
       (error.message.includes('acaba de ser reservada') ||
-        error.message.includes('ya no está disponible'))
+        error.message.includes('ya no está disponible') ||
+        error.message.includes('bloques habilitados están llenos') ||
+        error.message.includes('bloque habilitado está lleno'))
     ) {
       throw error;
     }
@@ -93,8 +188,8 @@ export async function markTurnSinging(queueId: string, staffUid: string): Promis
 }
 
 /**
- * Atomically marks a queue entry as completed or cancelled and releases the song
- * back to available in real time.
+ * Atomically marks a queue entry as completed or cancelled, releases the song
+ * back to available in real time, and frees the block slot if cancelled.
  */
 export async function completeOrCancelTurn(
   entry: QueueEntry,
@@ -103,10 +198,16 @@ export async function completeOrCancelTurn(
 ): Promise<void> {
   const queueRef = doc(db, 'queue', entry.id);
   const songRef = doc(db, 'songs', entry.songId);
+  const shouldDecrementBlock =
+    nextStatus === 'cancelled' && Boolean(entry.sessionId) && Number(entry.blockNumber) >= 1;
+  const counterRef = shouldDecrementBlock
+    ? doc(db, 'blockCounters', `${entry.sessionId}_b${entry.blockNumber}`)
+    : null;
 
   try {
     await runTransaction(db, async (tx) => {
       const songSnap = await tx.get(songRef);
+      const counterSnap = counterRef ? await tx.get(counterRef) : null;
 
       tx.update(queueRef, {
         status: nextStatus,
@@ -129,6 +230,17 @@ export async function completeOrCancelTurn(
           updatedAt: serverTimestamp(),
         });
       }
+
+      if (counterRef && counterSnap && counterSnap.exists()) {
+        const currentUsed = Number(counterSnap.data().usedSlots || 0);
+        if (currentUsed > 0) {
+          tx.update(counterRef, {
+            usedSlots: currentUsed - 1,
+            lastQueueId: entry.id,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `queue/${entry.id}`);
@@ -143,13 +255,24 @@ export async function forceReleaseSong(song: Song, staffUid: string): Promise<vo
   try {
     await runTransaction(db, async (tx) => {
       let queueRefToCancel = null;
+      let counterRefToDec = null;
+      let currentUsed = 0;
+
       if (song.currentQueueId) {
         const qRef = doc(db, 'queue', song.currentQueueId);
         const qSnap = await tx.get(qRef);
         if (qSnap.exists()) {
-          const qData = qSnap.data() as Omit<QueueEntry, 'id'>;
+          const qData = qSnap.data() as Partial<QueueEntry>;
           if (qData.status === 'waiting' || qData.status === 'singing') {
             queueRefToCancel = qRef;
+            if (qData.sessionId && qData.blockNumber && qData.blockNumber >= 1) {
+              const cRef = doc(db, 'blockCounters', `${qData.sessionId}_b${qData.blockNumber}`);
+              const cSnap = await tx.get(cRef);
+              if (cSnap.exists()) {
+                currentUsed = Number(cSnap.data().usedSlots || 0);
+                if (currentUsed > 0) counterRefToDec = cRef;
+              }
+            }
           }
         }
       }
@@ -158,6 +281,14 @@ export async function forceReleaseSong(song: Song, staffUid: string): Promise<vo
         tx.update(queueRefToCancel, {
           status: 'cancelled',
           handledBy: staffUid,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (counterRefToDec && song.currentQueueId) {
+        tx.update(counterRefToDec, {
+          usedSlots: currentUsed - 1,
+          lastQueueId: song.currentQueueId,
           updatedAt: serverTimestamp(),
         });
       }
@@ -350,6 +481,20 @@ export async function saveAppSettings(
 ): Promise<void> {
   const path = 'settings/app';
   const clampedOpacity = Math.min(0.95, Math.max(0.4, Number(settings.overlayOpacity) || 0.82));
+  const clampedSongsPerBlock = Math.min(
+    50,
+    Math.max(1, Math.floor(Number(settings.songsPerBlock) || DEFAULT_APP_SETTINGS.songsPerBlock))
+  );
+  const clampedEnabledBlocks = Math.min(
+    20,
+    Math.max(1, Math.floor(Number(settings.enabledBlocks) || DEFAULT_APP_SETTINGS.enabledBlocks))
+  );
+  const safeSessionId =
+    (settings.sessionId || DEFAULT_APP_SETTINGS.sessionId)
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 64) || DEFAULT_APP_SETTINGS.sessionId;
+
   try {
     await setDoc(doc(db, 'settings', 'app'), {
       appName: settings.appName.trim().slice(0, 60) || DEFAULT_APP_SETTINGS.appName,
@@ -357,11 +502,67 @@ export async function saveAppSettings(
       logoUrl: settings.logoUrl.trim().slice(0, 280000),
       backgroundUrl: settings.backgroundUrl.trim().slice(0, 350000),
       overlayOpacity: clampedOpacity,
+      songsPerBlock: clampedSongsPerBlock,
+      enabledBlocks: clampedEnabledBlocks,
+      sessionId: safeSessionId,
       updatedAt: serverTimestamp(),
       updatedBy: staffUid,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Updates only the block quota configuration (or starts a new night session).
+ * Permitted for both Branding admins and Queue moderators.
+ */
+export async function updateBlockSettings(
+  updates: { songsPerBlock: number; enabledBlocks: number; sessionId?: string },
+  staffUid: string
+): Promise<void> {
+  const path = 'settings/app';
+  const ref = doc(db, 'settings', 'app');
+  const clampedSongsPerBlock = Math.min(
+    50,
+    Math.max(1, Math.floor(Number(updates.songsPerBlock) || DEFAULT_APP_SETTINGS.songsPerBlock))
+  );
+  const clampedEnabledBlocks = Math.min(
+    20,
+    Math.max(1, Math.floor(Number(updates.enabledBlocks) || DEFAULT_APP_SETTINGS.enabledBlocks))
+  );
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await saveAppSettings(
+        {
+          ...DEFAULT_APP_SETTINGS,
+          songsPerBlock: clampedSongsPerBlock,
+          enabledBlocks: clampedEnabledBlocks,
+          sessionId: updates.sessionId || DEFAULT_APP_SETTINGS.sessionId,
+        },
+        staffUid
+      );
+      return;
+    }
+
+    const existing = snap.data();
+    const nextSessionId =
+      (updates.sessionId || existing.sessionId || DEFAULT_APP_SETTINGS.sessionId)
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 64) || DEFAULT_APP_SETTINGS.sessionId;
+
+    await updateDoc(ref, {
+      songsPerBlock: clampedSongsPerBlock,
+      enabledBlocks: clampedEnabledBlocks,
+      sessionId: nextSessionId,
+      updatedAt: serverTimestamp(),
+      updatedBy: staffUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

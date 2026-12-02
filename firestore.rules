@@ -16,6 +16,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidSessionId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -70,6 +74,29 @@ service cloud.firestore {
       return isSuperAdmin() || hasModPermission('manageBranding');
     }
 
+    // Dynamic Block Policy Lookup from /settings/app
+    function appSettingsPath() {
+      return /databases/$(database)/documents/settings/app;
+    }
+
+    function maxSongsPerBlock() {
+      return exists(appSettingsPath()) && 'songsPerBlock' in get(appSettingsPath()).data
+        ? get(appSettingsPath()).data.songsPerBlock
+        : 10;
+    }
+
+    function maxEnabledBlocks() {
+      return exists(appSettingsPath()) && 'enabledBlocks' in get(appSettingsPath()).data
+        ? get(appSettingsPath()).data.enabledBlocks
+        : 2;
+    }
+
+    function activeSessionId() {
+      return exists(appSettingsPath()) && 'sessionId' in get(appSettingsPath()).data
+        ? get(appSettingsPath()).data.sessionId
+        : 'jornada_1';
+    }
+
     // =========================================================================
     // Validation Blueprints (Anti-Update-Gap)
     // =========================================================================
@@ -77,17 +104,22 @@ service cloud.firestore {
     function isValidAppSettings(data) {
       return data.keys().hasAll([
           'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
-          'overlayOpacity', 'updatedAt', 'updatedBy'
+          'overlayOpacity', 'songsPerBlock', 'enabledBlocks', 'sessionId',
+          'updatedAt', 'updatedBy'
         ])
         && data.keys().hasOnly([
           'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
-          'overlayOpacity', 'updatedAt', 'updatedBy'
+          'overlayOpacity', 'songsPerBlock', 'enabledBlocks', 'sessionId',
+          'updatedAt', 'updatedBy'
         ])
         && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60
         && data.subtitle is string && data.subtitle.size() <= 100
         && data.logoUrl is string && data.logoUrl.size() <= 280000
         && data.backgroundUrl is string && data.backgroundUrl.size() <= 350000
         && data.overlayOpacity is number && data.overlayOpacity >= 0.4 && data.overlayOpacity <= 0.95
+        && data.songsPerBlock is int && data.songsPerBlock >= 1 && data.songsPerBlock <= 50
+        && data.enabledBlocks is int && data.enabledBlocks >= 1 && data.enabledBlocks <= 20
+        && isValidSessionId(data.sessionId)
         && data.updatedAt is timestamp
         && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
     }
@@ -123,7 +155,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'songId', 'songTitle', 'songArtist', 'songLanguage', 'songGenre',
-          'singerName', 'status', 'handledBy', 'createdAt', 'updatedAt'
+          'singerName', 'status', 'handledBy', 'blockNumber', 'sessionId',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.songId)
         && data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 140
@@ -133,7 +166,20 @@ service cloud.firestore {
         && data.singerName is string && data.singerName.size() >= 2 && data.singerName.size() <= 80
         && data.status in ['waiting', 'singing', 'completed', 'cancelled']
         && data.handledBy is string && data.handledBy.size() <= 128
+        && (!('blockNumber' in data) || (data.blockNumber is int && data.blockNumber >= 1 && data.blockNumber <= 20))
+        && (!('sessionId' in data) || isValidSessionId(data.sessionId))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockCounter(data, counterId) {
+      return data.keys().hasAll(['sessionId', 'blockNumber', 'usedSlots', 'lastQueueId', 'updatedAt'])
+        && data.keys().hasOnly(['sessionId', 'blockNumber', 'usedSlots', 'lastQueueId', 'updatedAt'])
+        && isValidSessionId(data.sessionId)
+        && data.blockNumber is int && data.blockNumber >= 1 && data.blockNumber <= 20
+        && counterId == data.sessionId + '_b' + string(data.blockNumber)
+        && data.usedSlots is int && data.usedSlots >= 0 && data.usedSlots <= 50
+        && data.lastQueueId is string && data.lastQueueId.size() <= 128
         && data.updatedAt is timestamp;
     }
 
@@ -195,11 +241,25 @@ service cloud.firestore {
         && isValidAppSettings(incoming())
         && incoming().updatedAt == request.time
         && incoming().updatedBy == request.auth.uid
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
-          'overlayOpacity', 'updatedAt', 'updatedBy'
-        ])
-        && canManageBranding();
+        && (
+          // Action 1: Branding & full configuration update
+          (
+            canManageBranding()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
+              'overlayOpacity', 'songsPerBlock', 'enabledBlocks', 'sessionId',
+              'updatedAt', 'updatedBy'
+            ])
+          )
+          ||
+          // Action 2: Queue Staff enabling additional blocks or adjusting block quotas live
+          (
+            canManageQueue()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'songsPerBlock', 'enabledBlocks', 'sessionId', 'updatedAt', 'updatedBy'
+            ])
+          )
+        );
       allow delete: if false;
     }
 
@@ -282,9 +342,14 @@ service cloud.firestore {
       allow get: if isValidId(queueId);
       allow list: if resource.data.status in ['waiting', 'singing', 'completed', 'cancelled'];
 
-      // Public guest reservation (no login required, strictly atomic with song lock & catalog consistency)
+      // Public guest reservation (no login required, strictly atomic with song lock & block capacity counter)
       allow create: if isValidId(queueId)
         && isValidQueueEntry(incoming())
+        && 'blockNumber' in incoming()
+        && 'sessionId' in incoming()
+        && incoming().sessionId == activeSessionId()
+        && incoming().blockNumber >= 1
+        && incoming().blockNumber <= maxEnabledBlocks()
         && incoming().status == 'waiting'
         && incoming().handledBy == ''
         && incoming().createdAt == request.time
@@ -294,7 +359,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/songs/$(incoming().songId)).data.title == incoming().songTitle
         && get(/databases/$(database)/documents/songs/$(incoming().songId)).data.artist == incoming().songArtist
         && getAfter(/databases/$(database)/documents/songs/$(incoming().songId)).data.isAvailable == false
-        && getAfter(/databases/$(database)/documents/songs/$(incoming().songId)).data.currentQueueId == queueId;
+        && getAfter(/databases/$(database)/documents/songs/$(incoming().songId)).data.currentQueueId == queueId
+        && existsAfter(/databases/$(database)/documents/blockCounters/$(incoming().sessionId + '_b' + string(incoming().blockNumber)))
+        && getAfter(/databases/$(database)/documents/blockCounters/$(incoming().sessionId + '_b' + string(incoming().blockNumber))).data.usedSlots <= maxSongsPerBlock()
+        && getAfter(/databases/$(database)/documents/blockCounters/$(incoming().sessionId + '_b' + string(incoming().blockNumber))).data.lastQueueId == queueId;
 
       allow update: if isValidId(queueId)
         && isVerifiedUser()
@@ -306,6 +374,8 @@ service cloud.firestore {
         && incoming().songLanguage == existing().songLanguage
         && incoming().songGenre == existing().songGenre
         && incoming().singerName == existing().singerName
+        && (!('blockNumber' in existing()) || incoming().blockNumber == existing().blockNumber)
+        && (!('sessionId' in existing()) || incoming().sessionId == existing().sessionId)
         && incoming().handledBy == request.auth.uid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'handledBy', 'updatedAt'])
@@ -346,7 +416,63 @@ service cloud.firestore {
       allow delete: if isValidId(queueId) && isSuperAdmin();
     }
 
-    // 4. Moderators Registry (/moderators/{emailKey}) — PII Isolated
+    // 4. Atomic Block Quota Counters (/blockCounters/{counterId})
+    match /blockCounters/{counterId} {
+      allow get: if isValidId(counterId);
+      allow list: if resource.data.blockNumber is int;
+
+      allow create: if isValidId(counterId)
+        && isValidBlockCounter(incoming(), counterId)
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1 (Public Guest): First turn in an enabled block (atomic with queue create)
+          (
+            incoming().sessionId == activeSessionId()
+            && incoming().blockNumber >= 1
+            && incoming().blockNumber <= maxEnabledBlocks()
+            && incoming().usedSlots == 1
+            && incoming().usedSlots <= maxSongsPerBlock()
+            && isValidId(incoming().lastQueueId)
+            && existsAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId))
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId)).data.blockNumber == incoming().blockNumber
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId)).data.sessionId == incoming().sessionId
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId)).data.status == 'waiting'
+          )
+          ||
+          (isVerifiedUser() && canManageQueue())
+        );
+
+      allow update: if isValidId(counterId)
+        && isValidBlockCounter(incoming(), counterId)
+        && incoming().sessionId == existing().sessionId
+        && incoming().blockNumber == existing().blockNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['usedSlots', 'lastQueueId', 'updatedAt'])
+        && (
+          // Action 1 (Public Guest): Increment block counter atomically with queue create
+          (
+            incoming().sessionId == activeSessionId()
+            && incoming().blockNumber <= maxEnabledBlocks()
+            && incoming().usedSlots == existing().usedSlots + 1
+            && incoming().usedSlots <= maxSongsPerBlock()
+            && isValidId(incoming().lastQueueId)
+            && existsAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId))
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId)).data.blockNumber == incoming().blockNumber
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId)).data.sessionId == incoming().sessionId
+            && getAfter(/databases/$(database)/documents/queue/$(incoming().lastQueueId)).data.status == 'waiting'
+          )
+          ||
+          // Action 2 (Queue Staff): Decrement or adjust block counter on cancellation/reset
+          (
+            isVerifiedUser()
+            && canManageQueue()
+          )
+        );
+
+      allow delete: if isValidId(counterId) && isSuperAdmin();
+    }
+
+    // 5. Moderators Registry (/moderators/{emailKey}) — PII Isolated
     match /moderators/{emailKey} {
       allow get: if isValidId(emailKey)
         && isVerifiedUser()
@@ -375,7 +501,7 @@ service cloud.firestore {
       allow delete: if isValidId(emailKey) && isSuperAdmin();
     }
 
-    // 5. Staff Profiles (/staffProfiles/{uid}) — PII Isolated
+    // 6. Staff Profiles (/staffProfiles/{uid}) — PII Isolated
     match /staffProfiles/{uid} {
       allow get: if isValidId(uid)
         && isVerifiedUser()

@@ -33,6 +33,21 @@
           "type": "number",
           "description": "Dark scrim opacity over the background image (0.4 to 0.95)."
         },
+        "songsPerBlock": {
+          "type": "number",
+          "description": "Maximum number of karaoke turns allowed per block (1 to 50)."
+        },
+        "enabledBlocks": {
+          "type": "number",
+          "description": "Total number of karaoke blocks enabled for the current session (1 to 20)."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifier of the active karaoke night session used to group block quotas."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
@@ -50,6 +65,9 @@
         "logoUrl",
         "backgroundUrl",
         "overlayOpacity",
+        "songsPerBlock",
+        "enabledBlocks",
+        "sessionId",
         "updatedAt",
         "updatedBy"
       ]
@@ -182,6 +200,17 @@
           "maxLength": 128,
           "description": "UID of staff member who last changed status, or empty string."
         },
+        "blockNumber": {
+          "type": "number",
+          "description": "Assigned karaoke block number (1 to 20)."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Karaoke session ID when the turn was booked."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -202,7 +231,48 @@
         "singerName",
         "status",
         "handledBy",
+        "blockNumber",
+        "sessionId",
         "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlockCounter": {
+      "title": "BlockCounter",
+      "description": "Atomic server-enforced counter of reserved turns per karaoke block and session.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Session identifier matching AppSettings.sessionId."
+        },
+        "blockNumber": {
+          "type": "number",
+          "description": "Block index (1 to 20)."
+        },
+        "usedSlots": {
+          "type": "number",
+          "description": "Current non-cancelled reserved songs count in this block."
+        },
+        "lastQueueId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Most recent queue entry ID that incremented or decremented this counter."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last counter update."
+        }
+      },
+      "required": [
+        "sessionId",
+        "blockNumber",
+        "usedSlots",
+        "lastQueueId",
         "updatedAt"
       ]
     },
@@ -320,6 +390,10 @@
     "/queue/{queueId}": {
       "schema": { "$ref": "#/entities/QueueEntry" },
       "description": "Live karaoke waiting list and performed history."
+    },
+    "/blockCounters/{counterId}": {
+      "schema": { "$ref": "#/entities/BlockCounter" },
+      "description": "Atomic block capacity counters keyed by {sessionId}_b{blockNumber}."
     },
     "/moderators/{emailKey}": {
       "schema": { "$ref": "#/entities/Moderator" },

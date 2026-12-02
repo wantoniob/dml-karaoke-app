@@ -12,6 +12,9 @@ export const DEFAULT_APP_SETTINGS = {
   logoUrl: '/assets/aistudio/logo-dml_8ee1a71d.png',
   backgroundUrl: '/assets/aistudio/Fondo_790e65b7.jpeg',
   overlayOpacity: 0.82,
+  songsPerBlock: 10,
+  enabledBlocks: 2,
+  sessionId: 'jornada_1',
 };
 
 export const GENRE_OPTIONS = [

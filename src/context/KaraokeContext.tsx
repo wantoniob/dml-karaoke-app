@@ -5,6 +5,8 @@ import { auth, db, googleProvider, handleFirestoreError, OperationType, SUPER_AD
 import { DEFAULT_APP_SETTINGS, INITIAL_SONGS_CATALOG } from '../data/initialCatalog';
 import type {
   AppSettings,
+  BlockCounter,
+  BlockSummary,
   EffectiveStaffAccess,
   Moderator,
   QueueEntry,
@@ -18,6 +20,9 @@ interface KaraokeContextValue {
   settings: AppSettings;
   songs: Song[];
   queue: QueueEntry[];
+  blockSummaries: BlockSummary[];
+  nextAvailableBlock: BlockSummary | null;
+  allBlocksFull: boolean;
   moderators: Moderator[];
   staffProfiles: StaffProfile[];
   user: User | null;
@@ -44,6 +49,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [songsLoaded, setSongsLoaded] = useState(false);
   const [queue, setQueue] = useState<QueueEntry[]>([]);
   const [queueLoaded, setQueueLoaded] = useState(false);
+  const [blockCounters, setBlockCounters] = useState<BlockCounter[]>([]);
 
   const [myModeratorDoc, setMyModeratorDoc] = useState<Moderator | null>(null);
   const [moderators, setModerators] = useState<Moderator[]>([]);
@@ -71,7 +77,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
       doc(db, 'settings', 'app'),
       (snap) => {
         if (snap.exists()) {
-          const data = snap.data() as AppSettings;
+          const data = snap.data() as Partial<AppSettings>;
           setSettings({
             appName: data.appName || DEFAULT_APP_SETTINGS.appName,
             subtitle: data.subtitle ?? DEFAULT_APP_SETTINGS.subtitle,
@@ -81,6 +87,18 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
               typeof data.overlayOpacity === 'number'
                 ? data.overlayOpacity
                 : DEFAULT_APP_SETTINGS.overlayOpacity,
+            songsPerBlock:
+              typeof data.songsPerBlock === 'number' && data.songsPerBlock >= 1
+                ? Math.min(50, Math.floor(data.songsPerBlock))
+                : DEFAULT_APP_SETTINGS.songsPerBlock,
+            enabledBlocks:
+              typeof data.enabledBlocks === 'number' && data.enabledBlocks >= 1
+                ? Math.min(20, Math.floor(data.enabledBlocks))
+                : DEFAULT_APP_SETTINGS.enabledBlocks,
+            sessionId:
+              typeof data.sessionId === 'string' && data.sessionId.trim().length > 0
+                ? data.sessionId.trim()
+                : DEFAULT_APP_SETTINGS.sessionId,
             updatedAt: data.updatedAt ?? null,
             updatedBy: data.updatedBy,
           });
@@ -146,6 +164,8 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
             singerName: String(data.singerName || ''),
             status: (data.status as QueueEntry['status']) || 'waiting',
             handledBy: String(data.handledBy || ''),
+            blockNumber: typeof data.blockNumber === 'number' ? data.blockNumber : 1,
+            sessionId: String(data.sessionId || DEFAULT_APP_SETTINGS.sessionId),
             createdAt: data.createdAt ?? null,
             updatedAt: data.updatedAt ?? null,
           };
@@ -160,7 +180,63 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => unsub();
   }, []);
 
-  // 5. Current user's moderator document listener (only when signed in & verified)
+  // 5. Public Block Counters listener
+  useEffect(() => {
+    const unsub = onSnapshot(
+      collection(db, 'blockCounters'),
+      (snap) => {
+        const list: BlockCounter[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            sessionId: String(data.sessionId || ''),
+            blockNumber: Number(data.blockNumber || 1),
+            usedSlots: Number(data.usedSlots || 0),
+            lastQueueId: String(data.lastQueueId || ''),
+            updatedAt: data.updatedAt ?? null,
+          };
+        });
+        setBlockCounters(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'blockCounters');
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Compute live block capacity summaries for the current session
+  const { blockSummaries, nextAvailableBlock, allBlocksFull } = useMemo(() => {
+    const counterByBlock = new Map<number, number>();
+    for (const c of blockCounters) {
+      if (c.sessionId === settings.sessionId) {
+        counterByBlock.set(c.blockNumber, c.usedSlots);
+      }
+    }
+
+    const summaries: BlockSummary[] = [];
+    for (let b = 1; b <= settings.enabledBlocks; b++) {
+      const usedSlots = counterByBlock.get(b) || 0;
+      const maxSlots = settings.songsPerBlock;
+      const remainingSlots = Math.max(0, maxSlots - usedSlots);
+      summaries.push({
+        blockNumber: b,
+        usedSlots,
+        maxSlots,
+        remainingSlots,
+        isFull: remainingSlots === 0,
+      });
+    }
+
+    const nextOpen = summaries.find((s) => !s.isFull) || null;
+    return {
+      blockSummaries: summaries,
+      nextAvailableBlock: nextOpen,
+      allBlocksFull: nextOpen === null,
+    };
+  }, [blockCounters, settings.sessionId, settings.enabledBlocks, settings.songsPerBlock]);
+
+  // 6. Current user's moderator document listener (only when signed in & verified)
   useEffect(() => {
     if (!authReady || !user?.email || !user.emailVerified || isSuperAdmin) {
       setMyModeratorDoc(null);
@@ -201,7 +277,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => unsub();
   }, [authReady, user, isSuperAdmin]);
 
-  // 6. Super Admin exclusive listeners (moderators & staffProfiles)
+  // 7. Super Admin exclusive listeners (moderators & staffProfiles)
   useEffect(() => {
     if (!authReady || !isSuperAdmin) {
       setModerators([]);
@@ -391,12 +467,10 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await signOut(auth);
   }, []);
 
-  // Provide preview songs while Firestore is completely unseeded before first Super Admin sign-in
   const isCatalogEmptyInDb = songsLoaded && dbSongs.length === 0;
   const songs: Song[] = useMemo(() => {
     if (dbSongs.length > 0) return dbSongs;
     if (!songsLoaded) return [];
-    // Sorted preview of the 86 DML songs before first Super Admin activation
     return [...INITIAL_SONGS_CATALOG]
       .sort((a, b) => compareAlphabetical(a.title, b.title))
       .map((item) => ({
@@ -413,6 +487,9 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
     settings,
     songs,
     queue,
+    blockSummaries,
+    nextAvailableBlock,
+    allBlocksFull,
     moderators,
     staffProfiles,
     user,

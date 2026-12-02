@@ -14,7 +14,17 @@ const SINGER_NAME_STORAGE_KEY = 'kraoke_dml_singer_name';
 const MY_TURNS_STORAGE_KEY = 'kraoke_dml_my_turns';
 
 const KaraokeShell: React.FC = () => {
-  const { settings, songs, queue, dataLoading, isCatalogEmptyInDb, access } = useKaraoke();
+  const {
+    settings,
+    songs,
+    queue,
+    blockSummaries,
+    nextAvailableBlock,
+    allBlocksFull,
+    dataLoading,
+    isCatalogEmptyInDb,
+    access,
+  } = useKaraoke();
 
   const [view, setView] = useState<MainView>('catalog');
   const [selectedSong, setSelectedSong] = useState<Song | null>(null);
@@ -218,6 +228,9 @@ const KaraokeShell: React.FC = () => {
               <PublicCatalogView
                 songs={songs}
                 queue={queue}
+                blockSummaries={blockSummaries}
+                nextAvailableBlock={nextAvailableBlock}
+                allBlocksFull={allBlocksFull}
                 singerName={singerName}
                 onSingerNameChange={handleSingerNameChange}
                 onSelectSong={(song) => setSelectedSong(song)}
@@ -303,6 +316,8 @@ const KaraokeShell: React.FC = () => {
         singerName={singerName}
         onSingerNameChange={handleSingerNameChange}
         waitingCount={waitingCount}
+        nextAvailableBlock={nextAvailableBlock}
+        allBlocksFull={allBlocksFull}
         isCatalogEmptyInDb={isCatalogEmptyInDb}
         onClose={() => {
           const hadReserved = selectedSong && !songs.find((s) => s.id === selectedSong.id)?.isAvailable;

@@ -31,6 +31,7 @@ export const AdminPanel: React.FC = () => {
     songs,
     queue,
     settings,
+    blockSummaries,
     moderators,
     staffProfiles,
     isCatalogEmptyInDb,
@@ -47,7 +48,7 @@ export const AdminPanel: React.FC = () => {
       tabs.push({ id: 'songs', label: 'Catálogo', icon: <ListMusic className="w-4 h-4" /> });
     }
     if (access.permissions.manageBranding) {
-      tabs.push({ id: 'branding', label: 'Marca', icon: <Palette className="w-4 h-4" /> });
+      tabs.push({ id: 'branding', label: 'Configuración', icon: <Palette className="w-4 h-4" /> });
     }
     if (access.permissions.viewStats) {
       tabs.push({ id: 'stats', label: 'Estadísticas', icon: <BarChart3 className="w-4 h-4" /> });
@@ -235,7 +236,13 @@ export const AdminPanel: React.FC = () => {
 
       {/* Active Admin Section */}
       {activeTab === 'queue' && access.permissions.manageQueue && (
-        <AdminQueueTab queue={queue} staffUid={user.uid} isSuperAdmin={access.isSuperAdmin} />
+        <AdminQueueTab
+          queue={queue}
+          settings={settings}
+          blockSummaries={blockSummaries}
+          staffUid={user.uid}
+          isSuperAdmin={access.isSuperAdmin}
+        />
       )}
 
       {activeTab === 'songs' && access.permissions.manageSongs && (
@@ -248,7 +255,11 @@ export const AdminPanel: React.FC = () => {
       )}
 
       {activeTab === 'branding' && access.permissions.manageBranding && (
-        <AdminBrandingTab settings={settings} staffUid={user.uid} />
+        <AdminBrandingTab
+          settings={settings}
+          blockSummaries={blockSummaries}
+          staffUid={user.uid}
+        />
       )}
 
       {activeTab === 'stats' && access.permissions.viewStats && (

@@ -6,6 +6,9 @@ export interface AppSettings {
   logoUrl: string;
   backgroundUrl: string;
   overlayOpacity: number;
+  songsPerBlock: number;
+  enabledBlocks: number;
+  sessionId: string;
   updatedAt?: Timestamp | null;
   updatedBy?: string;
 }
@@ -37,8 +40,27 @@ export interface QueueEntry {
   singerName: string;
   status: QueueStatus;
   handledBy: string;
+  blockNumber: number;
+  sessionId: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
+}
+
+export interface BlockCounter {
+  id: string;
+  sessionId: string;
+  blockNumber: number;
+  usedSlots: number;
+  lastQueueId: string;
+  updatedAt?: Timestamp | null;
+}
+
+export interface BlockSummary {
+  blockNumber: number;
+  usedSlots: number;
+  maxSlots: number;
+  remainingSlots: number;
+  isFull: boolean;
 }
 
 export interface ModeratorPermissions {
