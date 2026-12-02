@@ -1,8 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Database,
   Edit3,
+  FileText,
   Loader2,
   Plus,
   Search,
@@ -15,12 +17,14 @@ import type { Song } from '../../types/karaoke';
 import { GENRE_OPTIONS, LANGUAGE_OPTIONS } from '../../data/initialCatalog';
 import {
   addSongToCatalog,
+  clearAllSongs,
   deleteSongFromCatalog,
   forceReleaseSong,
   importSongsBulk,
+  replaceSongsCatalog,
   updateSongMetadata,
 } from '../../services/karaokeService';
-import { normalizeText, parseSongsCsv } from '../../utils/text';
+import { normalizeText, parseSongsFile } from '../../utils/text';
 
 interface AdminSongsTabProps {
   songs: Song[];
@@ -52,6 +56,12 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
   const [editLanguage, setEditLanguage] = useState('Español');
   const [editGenre, setEditGenre] = useState('Rock en Español');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Bulk import & clear states
+  const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
+  const [showFormatGuide, setShowFormatGuide] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -143,6 +153,26 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
     }
   };
 
+  const handleClearAll = async () => {
+    setClearingAll(true);
+    setFeedback(null);
+    try {
+      const removed = await clearAllSongs();
+      setConfirmClearAll(false);
+      setFeedback({
+        type: 'ok',
+        text: `Catálogo vaciado por completo (${removed} canciones eliminadas de Firestore). Ahora puedes subir un nuevo archivo CSV o Markdown.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Error al vaciar el catálogo.',
+      });
+    } finally {
+      setClearingAll(false);
+    }
+  };
+
   const handleRelease = async (song: Song) => {
     setBusyId(song.id);
     setFeedback(null);
@@ -159,26 +189,39 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
     }
   };
 
-  const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setImporting(true);
     setFeedback(null);
     try {
       const text = await file.text();
-      const parsed = parseSongsCsv(text);
+      const parsed = parseSongsFile(text, file.name);
       if (parsed.length === 0) {
-        throw new Error('No se encontraron canciones válidas en el archivo CSV.');
+        throw new Error(
+          'No se encontraron canciones válidas. Revisa la guía de formato CSV o Markdown.'
+        );
       }
-      const { added, skipped } = await importSongsBulk(parsed, realDbSongs);
-      setFeedback({
-        type: 'ok',
-        text: `Importación lista: ${added} canciones agregadas, ${skipped} duplicadas omitidas.`,
-      });
+
+      if (importMode === 'replace') {
+        const { deleted, added, skipped } = await replaceSongsCatalog(parsed);
+        setFeedback({
+          type: 'ok',
+          text: `Catálogo reemplazado: ${deleted} anteriores eliminadas, ${added} nuevas canciones cargadas${
+            skipped > 0 ? ` (${skipped} duplicadas omitidas)` : ''
+          }.`,
+        });
+      } else {
+        const { added, skipped } = await importSongsBulk(parsed, realDbSongs);
+        setFeedback({
+          type: 'ok',
+          text: `Importación lista: ${added} canciones agregadas, ${skipped} duplicadas omitidas.`,
+        });
+      }
     } catch (err) {
       setFeedback({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Error al importar el CSV.',
+        text: err instanceof Error ? err.message : 'Error al importar el archivo.',
       });
     } finally {
       setImporting(false);
@@ -222,11 +265,11 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
         </div>
       )}
 
-      {/* Add Song Form + CSV Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Add Song Form + Bulk CSV/Markdown & Clear Catalog Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleAddSong}
-          className="lg:col-span-8 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4"
+          className="lg:col-span-7 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4"
         >
           <h3 className="font-display text-xl font-bold tracking-wide text-white">
             Agregar nueva canción
@@ -302,42 +345,111 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
           </button>
         </form>
 
-        {/* Bulk Import & Seed Card */}
-        <div className="lg:col-span-4 bg-[#141418] border border-white/10 rounded-2xl p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-2">
-            <h3 className="font-display text-xl font-bold tracking-wide text-white">
-              Importación masiva
-            </h3>
-            <p className="text-xs text-[#A3A3A0] leading-relaxed">
-              Sube un archivo CSV separado por comas (Canción, Artista, Idioma, Género opcional) o sincroniza el catálogo oficial DML de 86 canciones.
-            </p>
+        {/* Bulk Import (CSV / Markdown) & Clear All Card */}
+        <div className="lg:col-span-5 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <h3 className="font-display text-xl font-bold tracking-wide text-white">
+                Cargar CSV / Markdown y vaciado
+              </h3>
+              <p className="text-xs text-[#A3A3A0] leading-relaxed">
+                Importa un nuevo repertorio desde <strong className="text-white">.csv</strong> o{' '}
+                <strong className="text-white">.md</strong>, o vacía el catálogo actual.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowFormatGuide((v) => !v)}
+              className="text-xs font-semibold text-[#E5C92A] hover:text-[#F2DA44] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              {showFormatGuide ? 'Ocultar guía' : 'Ver formato'}
+            </button>
+          </div>
+
+          {showFormatGuide && (
+            <div className="bg-[#0B0B0E] border border-white/10 rounded-xl p-3.5 space-y-2.5 text-[11px] text-[#C9C9C4] font-mono overflow-x-auto">
+              <div>
+                <p className="text-[#E5C92A] font-sans font-semibold mb-1">
+                  Estructura CSV (Género opcional):
+                </p>
+                <pre className="whitespace-pre">
+{`CANCIONES,BANDA / ARTISTA,IDIOMA,GENERO
+AFUERA,CAIFANES,ESPAÑOL,Rock en Español
+CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
+                </pre>
+              </div>
+              <div className="pt-2 border-t border-white/8">
+                <p className="text-[#E5C92A] font-sans font-semibold mb-1">
+                  Estructura Markdown (Tabla o lista con |):
+                </p>
+                <pre className="whitespace-pre">
+{`| Canción | Artista | Idioma | Género |
+| --- | --- | --- | --- |
+| AFUERA | CAIFANES | Español | Rock en Español |
+| CREEP | RADIOHEAD | Inglés | Rock Alternativo |`}
+                </pre>
+              </div>
+            </div>
+          )}
+
+          {/* Mode Selector: Append vs Replace */}
+          <div
+            className="grid grid-cols-2 gap-1 p-1 bg-[#0B0B0E] border border-white/8 rounded-xl"
+            role="group"
+            aria-label="Modo de importación"
+          >
+            <button
+              type="button"
+              onClick={() => setImportMode('append')}
+              className={`px-3 py-2 min-h-[36px] text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                importMode === 'append'
+                  ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                  : 'text-[#A3A3A0] hover:text-white'
+              }`}
+            >
+              Agregar al actual
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportMode('replace')}
+              className={`px-3 py-2 min-h-[36px] text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                importMode === 'replace'
+                  ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                  : 'text-[#A3A3A0] hover:text-white'
+              }`}
+            >
+              Reemplazar todo
+            </button>
           </div>
 
           <div className="space-y-2.5">
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,text/csv"
-              onChange={handleCsvUpload}
+              accept=".csv,.md,.markdown,.txt,text/csv,text/markdown,text/plain"
+              onChange={handleFileUpload}
               className="hidden"
             />
             <button
               type="button"
-              disabled={importing}
+              disabled={importing || clearingAll}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/12 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
             >
               {importing ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <Upload className="w-4 h-4" />
               )}
-              Importar archivo CSV
+              {importMode === 'replace'
+                ? 'Subir CSV / Markdown (Reemplazar)'
+                : 'Subir archivo CSV o Markdown'}
             </button>
 
             <button
               type="button"
-              disabled={seeding}
+              disabled={seeding || clearingAll}
               onClick={handleSeedInitial}
               className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#E5C92A]/40 text-[#E5C92A] hover:bg-[#E5C92A]/10 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
             >
@@ -346,8 +458,57 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
               ) : (
                 <Database className="w-4 h-4" />
               )}
-              Sincronizar catálogo DML (86)
+              Restaurar catálogo DML (86)
             </button>
+
+            {/* Clear Entire Catalog */}
+            <div className="pt-2 border-t border-white/8">
+              {confirmClearAll ? (
+                <div className="bg-red-500/10 border border-red-500/35 rounded-xl p-3 space-y-2.5">
+                  <div className="flex items-start gap-2 text-xs text-red-200">
+                    <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <span>
+                      ¿Seguro que quieres eliminar las{' '}
+                      <strong className="font-mono tabular-nums">{realDbSongs.length}</strong>{' '}
+                      canciones del catálogo en Firestore?
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={clearingAll}
+                      onClick={handleClearAll}
+                      className="flex-1 min-h-[38px] rounded-lg bg-red-500 hover:bg-red-400 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {clearingAll ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      Sí, vaciar todo
+                    </button>
+                    <button
+                      type="button"
+                      disabled={clearingAll}
+                      onClick={() => setConfirmClearAll(false)}
+                      className="px-3 min-h-[38px] rounded-lg bg-white/10 text-xs text-white cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={realDbSongs.length === 0 || clearingAll || importing}
+                  onClick={() => setConfirmClearAll(true)}
+                  className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 disabled:opacity-40 text-red-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Vaciar catálogo completo ({realDbSongs.length})
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -396,7 +557,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
         {filteredSongs.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#A3A3A0]">
             {realDbSongs.length === 0
-              ? 'El catálogo de Firestore aún está vacío. Presiona "Sincronizar catálogo DML (86)" arriba.'
+              ? 'El catálogo de Firestore está vacío. Sube un archivo CSV o Markdown o presiona "Restaurar catálogo DML (86)".'
               : 'No se encontraron canciones con ese criterio.'}
           </div>
         ) : (
@@ -420,7 +581,9 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
                       <span aria-hidden="true">·</span>
                       <span
                         className={
-                          song.isAvailable ? 'text-emerald-400 font-medium' : 'text-[#E5C92A] font-medium'
+                          song.isAvailable
+                            ? 'text-emerald-400 font-medium'
+                            : 'text-[#E5C92A] font-medium'
                         }
                       >
                         {song.isAvailable
@@ -460,7 +623,11 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
                           onClick={() => handleDelete(song.id)}
                           className="px-2.5 py-1.5 min-h-[36px] rounded-lg bg-red-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                         >
-                          {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          {isBusy ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
                           Borrar
                         </button>
                         <button

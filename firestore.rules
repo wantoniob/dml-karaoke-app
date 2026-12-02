@@ -266,7 +266,7 @@ service cloud.firestore {
     // 2. Public Song Catalog (/songs/{songId})
     match /songs/{songId} {
       allow get: if isValidId(songId);
-      allow list: if resource.data.title is string;
+      allow list: if true;
 
       allow create: if isValidId(songId)
         && isVerifiedUser()
@@ -340,7 +340,7 @@ service cloud.firestore {
     // 3. Public Live Waiting Queue (/queue/{queueId})
     match /queue/{queueId} {
       allow get: if isValidId(queueId);
-      allow list: if resource.data.status in ['waiting', 'singing', 'completed', 'cancelled'];
+      allow list: if true;
 
       // Public guest reservation (no login required, strictly atomic with song lock & block capacity counter)
       allow create: if isValidId(queueId)
@@ -419,7 +419,7 @@ service cloud.firestore {
     // 4. Atomic Block Quota Counters (/blockCounters/{counterId})
     match /blockCounters/{counterId} {
       allow get: if isValidId(counterId);
-      allow list: if resource.data.blockNumber is int;
+      allow list: if true;
 
       allow create: if isValidId(counterId)
         && isValidBlockCounter(incoming(), counterId)
@@ -478,7 +478,7 @@ service cloud.firestore {
         && isVerifiedUser()
         && (isSuperAdmin() || emailKey == myEmailKey());
 
-      allow list: if isSuperAdmin() && resource.data.email is string;
+      allow list: if isSuperAdmin();
 
       allow create: if isValidId(emailKey)
         && isSuperAdmin()
@@ -507,7 +507,7 @@ service cloud.firestore {
         && isVerifiedUser()
         && (request.auth.uid == uid || isSuperAdmin());
 
-      allow list: if isSuperAdmin() && resource.data.uid is string;
+      allow list: if isSuperAdmin();
 
       allow create: if isValidId(uid)
         && isVerifiedUser()

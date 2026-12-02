@@ -475,6 +475,41 @@ export async function importSongsBulk(
   }
 }
 
+/**
+ * Deletes every song in the Firestore /songs collection in safe batches of 350.
+ */
+export async function clearAllSongs(): Promise<number> {
+  try {
+    const snap = await getDocs(collection(db, 'songs'));
+    if (snap.empty) return 0;
+
+    const docs = snap.docs;
+    const batchSize = 350;
+    for (let i = 0; i < docs.length; i += batchSize) {
+      const chunk = docs.slice(i, i + batchSize);
+      const batch = writeBatch(db);
+      for (const d of chunk) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+    }
+    return docs.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'songs');
+  }
+}
+
+/**
+ * Clears all existing songs and writes a fresh catalog from CSV or Markdown rows.
+ */
+export async function replaceSongsCatalog(
+  rows: Omit<SeedSongInput, 'id'>[]
+): Promise<{ deleted: number; added: number; skipped: number }> {
+  const deleted = await clearAllSongs();
+  const { added, skipped } = await importSongsBulk(rows, []);
+  return { deleted, added, skipped };
+}
+
 export async function saveAppSettings(
   settings: Omit<AppSettings, 'updatedAt' | 'updatedBy'>,
   staffUid: string

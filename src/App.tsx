@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ListMusic, Loader2, Mic2, Shield } from 'lucide-react';
+import { ListMusic, Mic2, Shield } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { KaraokeProvider, useKaraoke } from './context/KaraokeContext';
 import { PublicCatalogView } from './components/PublicCatalogView';
@@ -21,7 +21,7 @@ const KaraokeShell: React.FC = () => {
     blockSummaries,
     nextAvailableBlock,
     allBlocksFull,
-    dataLoading,
+    connectionError,
     isCatalogEmptyInDb,
     access,
   } = useKaraoke();
@@ -108,9 +108,9 @@ const KaraokeShell: React.FC = () => {
         />
       </div>
 
-      {/* Top Navigation Bar — 3-Zone Contract on Desktop, Compact 52px on Mobile */}
-      <header className="sticky top-0 z-30 h-[52px] sm:h-16 bg-[#0A0A0C]/85 backdrop-blur-md border-b border-white/8">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
+      {/* Top Navigation Bar — Desktop 3-Zone Contract + Mobile Integrated Top Tabs (avoids bottom overlays like Netlify badges) */}
+      <header className="sticky top-0 z-30 bg-[#0A0A0C]/90 backdrop-blur-md border-b border-white/8">
+        <div className="max-w-6xl mx-auto h-[52px] sm:h-16 px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
@@ -181,10 +181,57 @@ const KaraokeShell: React.FC = () => {
             )}
           </div>
         </div>
+
+        {/* Mobile Top Navigation Tabs (keeps Admin & all tabs 100% accessible above any bottom hosting badges) */}
+        <nav
+          className="md:hidden border-t border-white/8 bg-[#0D0D11]/95"
+          aria-label="Navegación móvil"
+        >
+          <div className="grid grid-cols-3 h-[44px] items-stretch">
+            <button
+              type="button"
+              onClick={() => setView('catalog')}
+              className={`flex items-center justify-center gap-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                view === 'catalog'
+                  ? 'text-[#E5C92A] border-[#E5C92A] bg-white/[0.03]'
+                  : 'text-[#A3A3A0] border-transparent hover:text-white'
+              }`}
+            >
+              <ListMusic className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Catálogo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setView('queue')}
+              className={`flex items-center justify-center gap-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                view === 'queue'
+                  ? 'text-[#E5C92A] border-[#E5C92A] bg-white/[0.03]'
+                  : 'text-[#A3A3A0] border-transparent hover:text-white'
+              }`}
+            >
+              <Mic2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Cola ({activeQueueCount})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setView('admin')}
+              className={`flex items-center justify-center gap-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                view === 'admin'
+                  ? 'text-[#E5C92A] border-[#E5C92A] bg-white/[0.03]'
+                  : 'text-[#A3A3A0] border-transparent hover:text-white'
+              }`}
+            >
+              <Shield className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Admin</span>
+            </button>
+          </div>
+        </nav>
       </header>
 
-      {/* Main Content */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 md:pb-12 space-y-6 sm:space-y-8">
+      {/* Main Content (generous bottom space so scrolling clears any bottom-pinned hosting badge) */}
+      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-20 md:pb-12 space-y-5 sm:space-y-7">
         {/* Brand Identity Hero Banner (Logo + Name + Subtitle) */}
         <section className="flex items-center gap-4 sm:gap-5">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#141418]/90 border border-[#E5C92A]/40 overflow-hidden flex items-center justify-center shrink-0 shadow-lg">
@@ -216,41 +263,45 @@ const KaraokeShell: React.FC = () => {
           </div>
         </section>
 
-        {/* Active View Content */}
-        {dataLoading ? (
-          <div className="bg-[#141418]/90 border border-white/10 rounded-2xl p-12 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-6 h-6 text-[#E5C92A] animate-spin" />
-            <p className="text-xs text-[#A3A3A0]">Conectando con el turnero en vivo...</p>
+        {connectionError && (
+          <div className="bg-red-500/12 border border-red-500/35 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-red-200">
+            <span>{connectionError}</span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white font-semibold cursor-pointer"
+            >
+              Reintentar
+            </button>
           </div>
-        ) : (
-          <>
-            {view === 'catalog' && (
-              <PublicCatalogView
-                songs={songs}
-                queue={queue}
-                blockSummaries={blockSummaries}
-                nextAvailableBlock={nextAvailableBlock}
-                allBlocksFull={allBlocksFull}
-                singerName={singerName}
-                onSingerNameChange={handleSingerNameChange}
-                onSelectSong={(song) => setSelectedSong(song)}
-                onOpenQueue={() => setView('queue')}
-                isCatalogEmptyInDb={isCatalogEmptyInDb}
-                onOpenAdmin={() => setView('admin')}
-              />
-            )}
-
-            {view === 'queue' && (
-              <LiveQueueView
-                queue={queue}
-                myTurnIds={myTurnIds}
-                onGoToCatalog={() => setView('catalog')}
-              />
-            )}
-
-            {view === 'admin' && <AdminPanel />}
-          </>
         )}
+
+        {/* Active View Content — Renders Immediately Without Blocking Wall */}
+        {view === 'catalog' && (
+          <PublicCatalogView
+            songs={songs}
+            allBlocksFull={allBlocksFull}
+            singerName={singerName}
+            onSingerNameChange={handleSingerNameChange}
+            onSelectSong={(song) => setSelectedSong(song)}
+            onOpenQueue={() => setView('queue')}
+            isCatalogEmptyInDb={isCatalogEmptyInDb}
+            onOpenAdmin={() => setView('admin')}
+          />
+        )}
+
+        {view === 'queue' && (
+          <LiveQueueView
+            queue={queue}
+            blockSummaries={blockSummaries}
+            nextAvailableBlock={nextAvailableBlock}
+            allBlocksFull={allBlocksFull}
+            myTurnIds={myTurnIds}
+            onGoToCatalog={() => setView('catalog')}
+          />
+        )}
+
+        {view === 'admin' && <AdminPanel />}
       </main>
 
       {/* Desktop Quiet Footer */}
@@ -266,49 +317,6 @@ const KaraokeShell: React.FC = () => {
           </button>
         </div>
       </footer>
-
-      {/* Mobile Fixed Bottom Tab Bar (58px + safe area; strictly within 15% sticky height cap) */}
-      <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D11]/95 backdrop-blur-md border-t border-white/10 pb-safe"
-        aria-label="Navegación móvil"
-      >
-        <div className="grid grid-cols-3 h-[58px] items-center">
-          <button
-            type="button"
-            onClick={() => setView('catalog')}
-            className={`h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              view === 'catalog' ? 'text-[#E5C92A]' : 'text-[#8C8C96]'
-            }`}
-          >
-            <ListMusic className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-semibold tracking-tight leading-none">Catálogo</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setView('queue')}
-            className={`h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              view === 'queue' ? 'text-[#E5C92A]' : 'text-[#8C8C96]'
-            }`}
-          >
-            <Mic2 className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-semibold tracking-tight leading-none">
-              Cola ({activeQueueCount})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setView('admin')}
-            className={`h-full flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              view === 'admin' ? 'text-[#E5C92A]' : 'text-[#8C8C96]'
-            }`}
-          >
-            <Shield className="w-5 h-5" aria-hidden="true" />
-            <span className="text-[11px] font-semibold tracking-tight leading-none">Admin</span>
-          </button>
-        </div>
-      </nav>
 
       {/* Turn Confirmation Bottom Sheet / Modal */}
       <ConfirmTurnSheet

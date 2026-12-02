@@ -94,17 +94,51 @@ export function inferGenre(artist: string, language: string): string {
 }
 
 /**
- * Parses a comma-separated CSV file (flexible header detection, handles accents/quotes).
+ * Parses a Markdown song list (supports standard Markdown tables AND pipe/dash bullet lists).
+ * Examples:
+ *   | Canción | Artista | Idioma | Género |
+ *   | AFUERA | CAIFANES | Español | Rock en Español |
+ *   or:
+ *   - AFUERA | CAIFANES | Español | Rock en Español
  */
-export function parseSongsCsv(csvText: string): Omit<SeedSongInput, 'id'>[] {
-  const lines = csvText
+export function parseSongsMarkdown(mdText: string): Omit<SeedSongInput, 'id'>[] {
+  const lines = mdText
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !/^,+$/.test(l));
+    .filter((l) => l.length > 0);
 
   const parsed: Omit<SeedSongInput, 'id'>[] = [];
+
   for (const line of lines) {
-    const cols = splitCsvLine(line).map((c) => c.trim());
+    // Skip markdown headings and table separator rows like |---|---|---|
+    if (line.startsWith('#') || /^\|?[\s:\-|]+\|?$/.test(line)) {
+      continue;
+    }
+
+    let cols: string[] = [];
+
+    if (line.includes('|')) {
+      // Markdown table row or pipe-separated list item
+      const cleaned = line
+        .replace(/^[-*+]\s+/, '')
+        .replace(/^\d+\.\s+/, '')
+        .replace(/^\|/, '')
+        .replace(/\|$/, '');
+      cols = cleaned.split('|').map((c) => c.replace(/\*\*/g, '').trim());
+    } else if (/^([-*+]|\d+\.)\s+/.test(line)) {
+      // Bullet or numbered list with comma or " - " separators
+      const cleaned = line
+        .replace(/^[-*+]\s+/, '')
+        .replace(/^\d+\.\s+/, '')
+        .replace(/\*\*/g, '')
+        .trim();
+      if (cleaned.includes(',')) {
+        cols = splitCsvLine(cleaned).map((c) => c.trim());
+      } else if (cleaned.includes(' - ')) {
+        cols = cleaned.split(' - ').map((c) => c.trim());
+      }
+    }
+
     if (cols.length < 2) continue;
 
     // Detect header rows
@@ -112,7 +146,84 @@ export function parseSongsCsv(csvText: string): Omit<SeedSongInput, 'id'>[] {
     if (
       joinedNorm.includes('canciones') ||
       joinedNorm.includes('banda / artista') ||
-      (joinedNorm.includes('titulo') && joinedNorm.includes('artista'))
+      ((joinedNorm.includes('titulo') || joinedNorm.includes('cancion')) &&
+        joinedNorm.includes('artista'))
+    ) {
+      continue;
+    }
+
+    // Handle leading numeric index column (e.g. | 1 | AFUERA | CAIFANES | ESPAÑOL |)
+    let offset = 0;
+    if (/^\d+$/.test(cols[0]) || cols[0] === '') {
+      offset = 1;
+    }
+
+    const title = (cols[offset] || '').trim().slice(0, 140);
+    const artist = (cols[offset + 1] || '').trim().slice(0, 120);
+    const rawLang = (cols[offset + 2] || 'Español').trim();
+    const rawGenre = (cols[offset + 3] || '').trim();
+
+    if (!title || !artist) continue;
+
+    const language = normalizeLanguage(rawLang);
+    const genre = rawGenre ? rawGenre.slice(0, 50) : inferGenre(artist, language);
+
+    parsed.push({
+      title: title.toUpperCase(),
+      artist: artist.toUpperCase(),
+      language,
+      genre,
+    });
+  }
+
+  return parsed;
+}
+
+/**
+ * Automatically detects whether an uploaded file is Markdown or CSV and parses songs.
+ */
+export function parseSongsFile(content: string, fileName: string): Omit<SeedSongInput, 'id'>[] {
+  const lower = fileName.toLowerCase();
+  const looksLikeMarkdown =
+    lower.endsWith('.md') ||
+    lower.endsWith('.markdown') ||
+    content.includes('|---') ||
+    content.includes('| ---') ||
+    /^\s*\|.+\|.+\|/m.test(content);
+
+  if (looksLikeMarkdown) {
+    const mdRows = parseSongsMarkdown(content);
+    if (mdRows.length > 0) return mdRows;
+  }
+
+  const csvRows = parseSongsCsv(content);
+  if (csvRows.length > 0) return csvRows;
+
+  return parseSongsMarkdown(content);
+}
+
+/**
+ * Parses a comma-separated CSV file (flexible header detection, handles accents/quotes).
+ */
+export function parseSongsCsv(csvText: string): Omit<SeedSongInput, 'id'>[] {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !/^[,;]+$/.test(l));
+
+  const parsed: Omit<SeedSongInput, 'id'>[] = [];
+  for (const line of lines) {
+    const delimiter = !line.includes(',') && line.includes(';') ? ';' : ',';
+    const cols = splitCsvLine(line, delimiter).map((c) => c.trim());
+    if (cols.length < 2) continue;
+
+    // Detect header rows
+    const joinedNorm = normalizeText(cols.join(' '));
+    if (
+      joinedNorm.includes('canciones') ||
+      joinedNorm.includes('banda / artista') ||
+      ((joinedNorm.includes('titulo') || joinedNorm.includes('cancion')) &&
+        joinedNorm.includes('artista'))
     ) {
       continue;
     }
@@ -144,7 +255,7 @@ export function parseSongsCsv(csvText: string): Omit<SeedSongInput, 'id'>[] {
   return parsed;
 }
 
-function splitCsvLine(line: string): string[] {
+function splitCsvLine(line: string, delimiter = ','): string[] {
   const result: string[] = [];
   let current = '';
   let inQuotes = false;
@@ -158,7 +269,7 @@ function splitCsvLine(line: string): string[] {
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (char === ',' && !inQuotes) {
+    } else if (char === delimiter && !inQuotes) {
       result.push(current);
       current = '';
     } else {

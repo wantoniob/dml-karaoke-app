@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, SUPER_ADMIN_EMAIL } from '../firebase';
 import { DEFAULT_APP_SETTINGS, INITIAL_SONGS_CATALOG } from '../data/initialCatalog';
 import type {
@@ -19,6 +19,7 @@ import { recordStaffLogin, seedInitialCatalogAndSettings } from '../services/kar
 interface KaraokeContextValue {
   settings: AppSettings;
   songs: Song[];
+  dbSongCount: number;
   queue: QueueEntry[];
   blockSummaries: BlockSummary[];
   nextAvailableBlock: BlockSummary | null;
@@ -27,7 +28,8 @@ interface KaraokeContextValue {
   staffProfiles: StaffProfile[];
   user: User | null;
   authReady: boolean;
-  dataLoading: boolean;
+  songsLoaded: boolean;
+  connectionError: string | null;
   isCatalogEmptyInDb: boolean;
   isSeeding: boolean;
   access: EffectiveStaffAccess;
@@ -39,16 +41,25 @@ interface KaraokeContextValue {
 
 const KaraokeContext = createContext<KaraokeContextValue | null>(null);
 
+function logSnapshotError(error: unknown, op: OperationType, path: string): string {
+  try {
+    handleFirestoreError(error, op, path);
+  } catch (wrapped) {
+    return wrapped instanceof Error ? wrapped.message : String(error);
+  }
+  return String(error);
+}
+
 export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [dbSongs, setDbSongs] = useState<Song[]>([]);
   const [songsLoaded, setSongsLoaded] = useState(false);
   const [queue, setQueue] = useState<QueueEntry[]>([]);
-  const [queueLoaded, setQueueLoaded] = useState(false);
   const [blockCounters, setBlockCounters] = useState<BlockCounter[]>([]);
 
   const [myModeratorDoc, setMyModeratorDoc] = useState<Moderator | null>(null);
@@ -107,7 +118,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       },
       (error) => {
-        handleFirestoreError(error, OperationType.GET, 'settings/app');
+        logSnapshotError(error, OperationType.GET, 'settings/app');
       }
     );
     return () => unsub();
@@ -138,19 +149,21 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
         list.sort((a, b) => compareAlphabetical(a.title, b.title));
         setDbSongs(list);
         setSongsLoaded(true);
+        setConnectionError(null);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'songs');
+        logSnapshotError(error, OperationType.LIST, 'songs');
+        setSongsLoaded(true);
+        setConnectionError('No se pudo sincronizar el catálogo en vivo con Firestore.');
       }
     );
     return () => unsub();
   }, []);
 
-  // 4. Public Live Queue listener
+  // 4. Public Live Queue listener (sorted client-side for zero index dependency)
   useEffect(() => {
-    const q = query(collection(db, 'queue'), orderBy('createdAt', 'asc'));
     const unsub = onSnapshot(
-      q,
+      collection(db, 'queue'),
       (snap) => {
         const list: QueueEntry[] = snap.docs.map((d) => {
           const data = d.data();
@@ -170,11 +183,15 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
             updatedAt: data.updatedAt ?? null,
           };
         });
+        list.sort((a, b) => {
+          const ta = a.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER;
+          const tb = b.createdAt?.toMillis() ?? Number.MAX_SAFE_INTEGER;
+          return ta - tb;
+        });
         setQueue(list);
-        setQueueLoaded(true);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'queue');
+        logSnapshotError(error, OperationType.LIST, 'queue');
       }
     );
     return () => unsub();
@@ -199,7 +216,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setBlockCounters(list);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'blockCounters');
+        logSnapshotError(error, OperationType.LIST, 'blockCounters');
       }
     );
     return () => unsub();
@@ -311,7 +328,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setModerators(list);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'moderators');
+        logSnapshotError(error, OperationType.LIST, 'moderators');
       }
     );
 
@@ -331,7 +348,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setStaffProfiles(list);
       },
       (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'staffProfiles');
+        logSnapshotError(error, OperationType.LIST, 'staffProfiles');
       }
     );
 
@@ -468,24 +485,32 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const isCatalogEmptyInDb = songsLoaded && dbSongs.length === 0;
+
+  // Immediate alphabetical catalog display (shows DML catalog immediately while syncing or before first admin seed)
+  const previewSongs: Song[] = useMemo(
+    () =>
+      [...INITIAL_SONGS_CATALOG]
+        .sort((a, b) => compareAlphabetical(a.title, b.title))
+        .map((item) => ({
+          ...item,
+          isAvailable: true,
+          currentQueueId: '',
+          currentSingerName: '',
+          requestCount: 0,
+          performedCount: 0,
+        })),
+    []
+  );
+
   const songs: Song[] = useMemo(() => {
     if (dbSongs.length > 0) return dbSongs;
-    if (!songsLoaded) return [];
-    return [...INITIAL_SONGS_CATALOG]
-      .sort((a, b) => compareAlphabetical(a.title, b.title))
-      .map((item) => ({
-        ...item,
-        isAvailable: true,
-        currentQueueId: '',
-        currentSingerName: '',
-        requestCount: 0,
-        performedCount: 0,
-      }));
-  }, [dbSongs, songsLoaded]);
+    return previewSongs;
+  }, [dbSongs, previewSongs]);
 
   const value: KaraokeContextValue = {
     settings,
     songs,
+    dbSongCount: dbSongs.length,
     queue,
     blockSummaries,
     nextAvailableBlock,
@@ -494,7 +519,8 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
     staffProfiles,
     user,
     authReady,
-    dataLoading: !songsLoaded || !queueLoaded,
+    songsLoaded,
+    connectionError,
     isCatalogEmptyInDb,
     isSeeding,
     access,
