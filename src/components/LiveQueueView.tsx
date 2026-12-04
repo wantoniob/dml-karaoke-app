@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
-import { Clock, Mic2, Music2, CheckCircle2, Layers } from 'lucide-react';
+import { Clock, Mic2, Music2, CheckCircle2, Layers, FileText } from 'lucide-react';
 import type { BlockSummary, QueueEntry } from '../types/karaoke';
+import type { LyricsTarget } from './LyricsModal';
 import { formatRelativeTime } from '../utils/text';
 
 interface LiveQueueViewProps {
@@ -10,6 +11,7 @@ interface LiveQueueViewProps {
   allBlocksFull: boolean;
   myTurnIds: string[];
   onGoToCatalog: () => void;
+  onViewLyrics: (target: LyricsTarget) => void;
 }
 
 export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
@@ -19,6 +21,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
   allBlocksFull,
   myTurnIds,
   onGoToCatalog,
+  onViewLyrics,
 }) => {
   const { singing, waiting, recentCompleted } = useMemo(() => {
     const s: QueueEntry[] = [];
@@ -135,7 +138,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                 {singing.map((entry) => (
                   <div
                     key={entry.id}
-                    className="bg-[#0B0B0E] border border-[#E5C92A]/40 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4"
+                    className="bg-[#0B0B0E] border border-[#E5C92A]/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="min-w-0 space-y-1">
                       <p className="text-xs font-semibold text-[#E5C92A]">
@@ -149,8 +152,24 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                         {entry.songTitle} · {entry.songArtist}
                       </p>
                     </div>
-                    <div className="w-12 h-12 rounded-2xl bg-[#E5C92A] text-[#0A0A0C] flex items-center justify-center shrink-0">
-                      <Mic2 className="w-6 h-6" aria-hidden="true" />
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onViewLyrics({
+                            title: entry.songTitle,
+                            artist: entry.songArtist,
+                            singerName: entry.singerName,
+                          })
+                        }
+                        className="flex-1 sm:flex-none px-4 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <FileText className="w-4 h-4" aria-hidden="true" />
+                        Ver letra
+                      </button>
+                      <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#E5C92A]/15 text-[#E5C92A] items-center justify-center shrink-0">
+                        <Mic2 className="w-5 h-5" aria-hidden="true" />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -225,9 +244,26 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                         </p>
                       </div>
 
-                      <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#8C8C96] whitespace-nowrap shrink-0">
-                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                        {formatRelativeTime(entry.createdAt?.toDate())}
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#8C8C96] whitespace-nowrap">
+                          <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                          {formatRelativeTime(entry.createdAt?.toDate())}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onViewLyrics({
+                              title: entry.songTitle,
+                              artist: entry.songArtist,
+                              singerName: entry.singerName,
+                            })
+                          }
+                          aria-label={`Ver letra de ${entry.songTitle}`}
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-[#E5C92A]/15 border border-white/8 text-[#D1D1CC] hover:text-[#E5C92A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Letra</span>
+                        </button>
                       </div>
                     </li>
                   );

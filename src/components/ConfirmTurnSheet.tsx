@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Mic2, User, X } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, Mic2, User, X } from 'lucide-react';
 import type { BlockSummary, Song } from '../types/karaoke';
+import type { LyricsTarget } from './LyricsModal';
 import { reserveSongTurn, type ReservationResult } from '../services/karaokeService';
 
 interface ConfirmTurnSheetProps {
@@ -13,6 +14,7 @@ interface ConfirmTurnSheetProps {
   isCatalogEmptyInDb: boolean;
   onClose: () => void;
   onReservedSuccess: (queueId: string, songTitle: string) => void;
+  onViewLyrics: (target: LyricsTarget) => void;
 }
 
 export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
@@ -25,6 +27,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
   isCatalogEmptyInDb,
   onClose,
   onReservedSuccess,
+  onViewLyrics,
 }) => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -118,13 +121,29 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
             <p className="text-xs text-[#A3A3A0]">
               La canción quedó reservada en tiempo real y no estará disponible para otros hasta que la interpretes.
             </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full min-h-[48px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] font-bold text-sm hover:bg-[#F2DA44] transition-colors cursor-pointer"
-            >
-              Ver lista de espera
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  onViewLyrics({
+                    title: song.title,
+                    artist: song.artist,
+                    singerName: trimmedName,
+                  })
+                }
+                className="flex-1 min-h-[48px] px-4 rounded-xl bg-white/8 hover:bg-white/14 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+                Ver letra
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#E5C92A] text-[#0A0A0C] font-bold text-sm hover:bg-[#F2DA44] transition-colors cursor-pointer"
+              >
+                Ver lista de espera
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleConfirm} className="space-y-5">
@@ -152,16 +171,26 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
             </div>
 
             {/* Selected Song Summary */}
-            <div className="bg-[#0B0B0E] border border-white/10 rounded-2xl p-4 space-y-1">
-              <p className="text-xs font-medium text-[#E5C92A]">
-                {nextAvailableBlock
-                  ? `Bloque ${nextAvailableBlock.blockNumber} · Cupo ${nextAvailableBlock.usedSlots + 1} de ${nextAvailableBlock.maxSlots}`
-                  : 'Sin cupos en los bloques habilitados'}
-              </p>
-              <p className="text-base font-bold text-white leading-snug">{song.title}</p>
-              <p className="text-xs text-[#A3A3A0]">
-                {song.artist} · {song.language} · {song.genre}
-              </p>
+            <div className="bg-[#0B0B0E] border border-white/10 rounded-2xl p-4 flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-medium text-[#E5C92A]">
+                  {nextAvailableBlock
+                    ? `Bloque ${nextAvailableBlock.blockNumber} · Cupo ${nextAvailableBlock.usedSlots + 1} de ${nextAvailableBlock.maxSlots}`
+                    : 'Sin cupos en los bloques habilitados'}
+                </p>
+                <p className="text-base font-bold text-white leading-snug">{song.title}</p>
+                <p className="text-xs text-[#A3A3A0]">
+                  {song.artist} · {song.language} · {song.genre}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onViewLyrics({ title: song.title, artist: song.artist })}
+                className="shrink-0 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-[#F5F5F2] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#E5C92A]" aria-hidden="true" />
+                Letra
+              </button>
             </div>
 
             {/* Singer Name Verification */}

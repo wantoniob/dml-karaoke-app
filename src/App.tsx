@@ -5,6 +5,7 @@ import { KaraokeProvider, useKaraoke } from './context/KaraokeContext';
 import { PublicCatalogView } from './components/PublicCatalogView';
 import { LiveQueueView } from './components/LiveQueueView';
 import { ConfirmTurnSheet } from './components/ConfirmTurnSheet';
+import { LyricsModal, type LyricsTarget } from './components/LyricsModal';
 import { AdminPanel } from './components/admin/AdminPanel';
 import type { Song } from './types/karaoke';
 
@@ -28,6 +29,7 @@ const KaraokeShell: React.FC = () => {
 
   const [view, setView] = useState<MainView>('catalog');
   const [selectedSong, setSelectedSong] = useState<Song | null>(null);
+  const [lyricsTarget, setLyricsTarget] = useState<LyricsTarget | null>(null);
   const [logoError, setLogoError] = useState(false);
 
   const [singerName, setSingerName] = useState<string>(() => {
@@ -284,6 +286,7 @@ const KaraokeShell: React.FC = () => {
             singerName={singerName}
             onSingerNameChange={handleSingerNameChange}
             onSelectSong={(song) => setSelectedSong(song)}
+            onViewLyrics={(target) => setLyricsTarget(target)}
             onOpenQueue={() => setView('queue')}
             isCatalogEmptyInDb={isCatalogEmptyInDb}
             onOpenAdmin={() => setView('admin')}
@@ -298,6 +301,7 @@ const KaraokeShell: React.FC = () => {
             allBlocksFull={allBlocksFull}
             myTurnIds={myTurnIds}
             onGoToCatalog={() => setView('catalog')}
+            onViewLyrics={(target) => setLyricsTarget(target)}
           />
         )}
 
@@ -337,7 +341,11 @@ const KaraokeShell: React.FC = () => {
         onReservedSuccess={(queueId) => {
           handleReservedSuccess(queueId);
         }}
+        onViewLyrics={(target) => setLyricsTarget(target)}
       />
+
+      {/* Live On-Demand Lyrics Viewer Modal (zero DB storage, zero cost) */}
+      <LyricsModal target={lyricsTarget} onClose={() => setLyricsTarget(null)} />
     </div>
   );
 };
