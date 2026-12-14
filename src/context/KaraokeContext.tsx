@@ -14,11 +14,17 @@ import type {
   StaffProfile,
 } from '../types/karaoke';
 import { compareAlphabetical, encodeEmailKey } from '../utils/text';
-import { applyThemeToDocument, normalizeHex } from '../utils/colorPalette';
+import {
+  applyThemeToDocument,
+  normalizeHex,
+  readCachedSettings,
+  writeCachedSettings,
+} from '../utils/colorPalette';
 import { recordStaffLogin, seedInitialCatalogAndSettings } from '../services/karaokeService';
 
 interface KaraokeContextValue {
   settings: AppSettings;
+  settingsReady: boolean;
   songs: Song[];
   dbSongCount: number;
   queue: QueueEntry[];
@@ -57,7 +63,26 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [authError, setAuthError] = useState<string | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
 
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const initialCacheRef = useRef(readCachedSettings());
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const cached = initialCacheRef.current;
+    if (!cached) return DEFAULT_APP_SETTINGS;
+    return {
+      appName: cached.appName || DEFAULT_APP_SETTINGS.appName,
+      subtitle: cached.subtitle ?? DEFAULT_APP_SETTINGS.subtitle,
+      logoUrl: cached.logoUrl || DEFAULT_APP_SETTINGS.logoUrl,
+      backgroundUrl: cached.backgroundUrl || DEFAULT_APP_SETTINGS.backgroundUrl,
+      overlayOpacity: cached.overlayOpacity,
+      songsPerBlock: cached.songsPerBlock,
+      enabledBlocks: cached.enabledBlocks,
+      sessionId: cached.sessionId,
+      themeAccent: cached.themeAccent,
+      themeBg: cached.themeBg,
+      themeSurface: cached.themeSurface,
+    };
+  });
+  // Immediately ready on any refresh/return visit; only briefly waits on a brand-new empty browser
+  const [settingsReady, setSettingsReady] = useState<boolean>(() => Boolean(initialCacheRef.current));
   const [dbSongs, setDbSongs] = useState<Song[]>([]);
   const [songsLoaded, setSongsLoaded] = useState(false);
   const [queue, setQueue] = useState<QueueEntry[]>([]);
@@ -68,6 +93,13 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [staffProfiles, setStaffProfiles] = useState<StaffProfile[]>([]);
   const [isSeeding, setIsSeeding] = useState(false);
   const autoSeedAttemptedRef = useRef(false);
+
+  // Safety timeout so brand-new offline devices never wait more than 900ms
+  useEffect(() => {
+    if (settingsReady) return;
+    const timer = window.setTimeout(() => setSettingsReady(true), 900);
+    return () => window.clearTimeout(timer);
+  }, [settingsReady]);
 
   // 1. Auth listener
   useEffect(() => {
@@ -90,7 +122,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<AppSettings>;
-          setSettings({
+          const resolved: AppSettings = {
             appName: data.appName || DEFAULT_APP_SETTINGS.appName,
             subtitle: data.subtitle ?? DEFAULT_APP_SETTINGS.subtitle,
             logoUrl: data.logoUrl || DEFAULT_APP_SETTINGS.logoUrl,
@@ -116,13 +148,17 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
             themeSurface: normalizeHex(data.themeSurface, DEFAULT_APP_SETTINGS.themeSurface),
             updatedAt: data.updatedAt ?? null,
             updatedBy: data.updatedBy,
-          });
+          };
+          setSettings(resolved);
+          writeCachedSettings(resolved);
         } else {
           setSettings(DEFAULT_APP_SETTINGS);
         }
+        setSettingsReady(true);
       },
       (error) => {
         logSnapshotError(error, OperationType.GET, 'settings/app');
+        setSettingsReady(true);
       }
     );
     return () => unsub();
@@ -521,6 +557,7 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const value: KaraokeContextValue = {
     settings,
+    settingsReady,
     songs,
     dbSongCount: dbSongs.length,
     queue,

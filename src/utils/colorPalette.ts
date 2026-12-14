@@ -467,3 +467,88 @@ export function applyThemeToDocument(palette: ThemePalette): void {
     metaTheme.setAttribute('content', bg);
   }
 }
+
+export const SETTINGS_CACHE_KEY = 'kraoke_dml_cached_settings_v1';
+
+export interface CachedAppSettingsPayload {
+  appName: string;
+  subtitle: string;
+  logoUrl: string;
+  backgroundUrl: string;
+  overlayOpacity: number;
+  songsPerBlock: number;
+  enabledBlocks: number;
+  sessionId: string;
+  themeAccent: string;
+  themeBg: string;
+  themeSurface: string;
+  // Precomputed for instant zero-JS-math application inside index.html <head>
+  themeAccentHover: string;
+  themeAccentInk: string;
+  themeBgRgb: string;
+}
+
+export function readCachedSettings(): CachedAppSettingsPayload | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedAppSettingsPayload>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const themeAccent = normalizeHex(parsed.themeAccent, DEFAULT_THEME_PALETTE.themeAccent);
+    const themeBg = normalizeHex(parsed.themeBg, DEFAULT_THEME_PALETTE.themeBg);
+    const themeSurface = normalizeHex(parsed.themeSurface, DEFAULT_THEME_PALETTE.themeSurface);
+    return {
+      appName: typeof parsed.appName === 'string' && parsed.appName.trim() ? parsed.appName : '',
+      subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
+      logoUrl: typeof parsed.logoUrl === 'string' ? parsed.logoUrl : '',
+      backgroundUrl: typeof parsed.backgroundUrl === 'string' ? parsed.backgroundUrl : '',
+      overlayOpacity: typeof parsed.overlayOpacity === 'number' ? parsed.overlayOpacity : 0.82,
+      songsPerBlock: typeof parsed.songsPerBlock === 'number' ? parsed.songsPerBlock : 10,
+      enabledBlocks: typeof parsed.enabledBlocks === 'number' ? parsed.enabledBlocks : 2,
+      sessionId: typeof parsed.sessionId === 'string' && parsed.sessionId ? parsed.sessionId : 'jornada_1',
+      themeAccent,
+      themeBg,
+      themeSurface,
+      themeAccentHover: deriveHoverColor(themeAccent),
+      themeAccentInk: getContrastInk(themeAccent),
+      themeBgRgb: hexToRgbString(themeBg),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedSettings(
+  settings: Omit<CachedAppSettingsPayload, 'themeAccentHover' | 'themeAccentInk' | 'themeBgRgb'>
+): void {
+  if (typeof window === 'undefined') return;
+  const themeAccent = normalizeHex(settings.themeAccent, DEFAULT_THEME_PALETTE.themeAccent);
+  const themeBg = normalizeHex(settings.themeBg, DEFAULT_THEME_PALETTE.themeBg);
+  const themeSurface = normalizeHex(settings.themeSurface, DEFAULT_THEME_PALETTE.themeSurface);
+
+  const payload: CachedAppSettingsPayload = {
+    ...settings,
+    themeAccent,
+    themeBg,
+    themeSurface,
+    themeAccentHover: deriveHoverColor(themeAccent),
+    themeAccentInk: getContrastInk(themeAccent),
+    themeBgRgb: hexToRgbString(themeBg),
+  };
+
+  try {
+    window.localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // If large base64 background exceeds storage quota, cache branding & colors without heavy background image
+    try {
+      window.localStorage.setItem(
+        SETTINGS_CACHE_KEY,
+        JSON.stringify({ ...payload, backgroundUrl: '' })
+      );
+    } catch {
+      // Ignore storage failures in private browsing
+    }
+  }
+}
+

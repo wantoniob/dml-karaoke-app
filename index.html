@@ -16,6 +16,33 @@
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@500;600&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('kraoke_dml_cached_settings_v1');
+          if (!raw) return;
+          var s = JSON.parse(raw);
+          if (!s || typeof s !== 'object') return;
+          var r = document.documentElement.style;
+          var hex = /^#[0-9a-fA-F]{6}$/;
+          if (hex.test(s.themeAccent)) r.setProperty('--theme-accent', s.themeAccent);
+          if (hex.test(s.themeAccentHover)) r.setProperty('--theme-accent-hover', s.themeAccentHover);
+          if (hex.test(s.themeAccentInk)) r.setProperty('--theme-accent-ink', s.themeAccentInk);
+          if (hex.test(s.themeBg)) {
+            r.setProperty('--theme-bg', s.themeBg);
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', s.themeBg);
+          }
+          if (hex.test(s.themeSurface)) r.setProperty('--theme-surface', s.themeSurface);
+          if (typeof s.themeBgRgb === 'string' && /^\d+,\s*\d+,\s*\d+$/.test(s.themeBgRgb)) {
+            r.setProperty('--theme-bg-rgb', s.themeBgRgb);
+          }
+          if (typeof s.appName === 'string' && s.appName.trim()) {
+            document.title = s.appName.trim() + ' — Turnero de Karaoke en Vivo';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-stage text-[#F5F5F2] antialiased selection:bg-accent selection:text-accent-ink">
     <div id="root"></div>

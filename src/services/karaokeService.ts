@@ -15,7 +15,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { DEFAULT_APP_SETTINGS, INITIAL_SONGS_CATALOG, type SeedSongInput } from '../data/initialCatalog';
 import type { AppSettings, ModeratorPermissions, QueueEntry, Song } from '../types/karaoke';
 import { encodeEmailKey, generateSafeId, normalizeText } from '../utils/text';
-import { normalizeHex } from '../utils/colorPalette';
+import { normalizeHex, writeCachedSettings } from '../utils/colorPalette';
 
 export interface ReservationResult {
   queueId: string;
@@ -535,22 +535,27 @@ export async function saveAppSettings(
   const safeBg = normalizeHex(settings.themeBg, DEFAULT_APP_SETTINGS.themeBg);
   const safeSurface = normalizeHex(settings.themeSurface, DEFAULT_APP_SETTINGS.themeSurface);
 
+  const sanitized = {
+    appName: settings.appName.trim().slice(0, 60) || DEFAULT_APP_SETTINGS.appName,
+    subtitle: settings.subtitle.trim().slice(0, 100),
+    logoUrl: settings.logoUrl.trim().slice(0, 280000),
+    backgroundUrl: settings.backgroundUrl.trim().slice(0, 350000),
+    overlayOpacity: clampedOpacity,
+    songsPerBlock: clampedSongsPerBlock,
+    enabledBlocks: clampedEnabledBlocks,
+    sessionId: safeSessionId,
+    themeAccent: safeAccent,
+    themeBg: safeBg,
+    themeSurface: safeSurface,
+  };
+
   try {
     await setDoc(doc(db, 'settings', 'app'), {
-      appName: settings.appName.trim().slice(0, 60) || DEFAULT_APP_SETTINGS.appName,
-      subtitle: settings.subtitle.trim().slice(0, 100),
-      logoUrl: settings.logoUrl.trim().slice(0, 280000),
-      backgroundUrl: settings.backgroundUrl.trim().slice(0, 350000),
-      overlayOpacity: clampedOpacity,
-      songsPerBlock: clampedSongsPerBlock,
-      enabledBlocks: clampedEnabledBlocks,
-      sessionId: safeSessionId,
-      themeAccent: safeAccent,
-      themeBg: safeBg,
-      themeSurface: safeSurface,
+      ...sanitized,
       updatedAt: serverTimestamp(),
       updatedBy: staffUid,
     });
+    writeCachedSettings(sanitized);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

@@ -17,6 +17,7 @@ const MY_TURNS_STORAGE_KEY = 'kraoke_dml_my_turns';
 const KaraokeShell: React.FC = () => {
   const {
     settings,
+    settingsReady,
     songs,
     queue,
     blockSummaries,
@@ -85,6 +86,15 @@ const KaraokeShell: React.FC = () => {
   );
 
   const overlay = Math.min(0.95, Math.max(0.45, settings.overlayOpacity || 0.82));
+
+  // On a brand-new device with empty localStorage, avoid flashing default branding for ~300ms while Firestore loads settings
+  if (!settingsReady) {
+    return (
+      <div className="min-h-screen bg-[#0A0A0C] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-white/15 border-t-white/70 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen relative text-[#F5F5F2] flex flex-col">
