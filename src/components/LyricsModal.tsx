@@ -152,12 +152,12 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
     >
       <div className="w-full sm:max-w-2xl h-[90dvh] sm:h-[85vh] bg-[#101014] border-t sm:border border-white/12 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-6 pt-4 pb-3.5 border-b border-white/10 bg-[#141418] shrink-0 space-y-3">
+        <div className="px-4 sm:px-6 pt-4 pb-3.5 border-b border-white/10 bg-surface shrink-0 space-y-3">
           <div className="w-10 h-1.5 rounded-full bg-white/15 mx-auto sm:hidden" />
 
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#E5C92A]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-accent">
                 <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Letra en vivo</span>
                 {target.singerName && (
@@ -220,8 +220,8 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
                   onClick={() => setAutoScroll((v) => !v)}
                   className={`px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     autoScroll
-                      ? 'bg-[#E5C92A] text-[#0A0A0C]'
-                      : 'bg-[#0B0B0E] border border-white/10 text-[#F5F5F2] hover:border-[#E5C92A]/50'
+                      ? 'bg-accent text-accent-ink'
+                      : 'bg-[#0B0B0E] border border-white/10 text-[#F5F5F2] hover:border-accent/50'
                   }`}
                 >
                   {autoScroll ? (
@@ -257,7 +257,7 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
         >
           {loading ? (
             <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center space-y-3">
-              <Loader2 className="w-8 h-8 text-[#E5C92A] animate-spin" />
+              <Loader2 className="w-8 h-8 text-accent animate-spin" />
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-[#F5F5F2]">
                   Buscando la letra en vivo...
@@ -286,7 +286,7 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
                     href={links.google}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#E5C92A] hover:underline font-medium"
+                    className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
                   >
                     Google
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -295,7 +295,7 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
                     href={links.letrasCom}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#E5C92A] hover:underline font-medium"
+                    className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
                   >
                     Letras.com
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -305,7 +305,7 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
             </div>
           ) : (
             <div className="max-w-md mx-auto py-8 text-center space-y-5">
-              <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 text-[#E5C92A] flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 text-accent flex items-center justify-center mx-auto">
                 <Search className="w-6 h-6" />
               </div>
 
@@ -323,7 +323,7 @@ export const LyricsModal: React.FC<LyricsModalProps> = ({ target, onClose }) => 
                   href={links.google}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full min-h-[48px] px-4 rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-accent hover:bg-accent-hover text-accent-ink text-sm font-bold flex items-center justify-center gap-2 transition-colors"
                 >
                   <span>Buscar letra en Google</span>
                   <ExternalLink className="w-4 h-4" aria-hidden="true" />

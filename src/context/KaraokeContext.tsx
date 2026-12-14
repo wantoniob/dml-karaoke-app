@@ -14,6 +14,7 @@ import type {
   StaffProfile,
 } from '../types/karaoke';
 import { compareAlphabetical, encodeEmailKey } from '../utils/text';
+import { applyThemeToDocument, normalizeHex } from '../utils/colorPalette';
 import { recordStaffLogin, seedInitialCatalogAndSettings } from '../services/karaokeService';
 
 interface KaraokeContextValue {
@@ -110,6 +111,9 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
               typeof data.sessionId === 'string' && data.sessionId.trim().length > 0
                 ? data.sessionId.trim()
                 : DEFAULT_APP_SETTINGS.sessionId,
+            themeAccent: normalizeHex(data.themeAccent, DEFAULT_APP_SETTINGS.themeAccent),
+            themeBg: normalizeHex(data.themeBg, DEFAULT_APP_SETTINGS.themeBg),
+            themeSurface: normalizeHex(data.themeSurface, DEFAULT_APP_SETTINGS.themeSurface),
             updatedAt: data.updatedAt ?? null,
             updatedBy: data.updatedBy,
           });
@@ -457,10 +461,18 @@ export const KaraokeProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [authReady, songsLoaded, user, isSuperAdmin, dbSongs.length]);
 
-  // Keep document title synchronized with custom appName
+  // Keep document title & live CSS theme variables synchronized with AppSettings
   useEffect(() => {
     document.title = `${settings.appName} — Turnero de Karaoke en Vivo`;
   }, [settings.appName]);
+
+  useEffect(() => {
+    applyThemeToDocument({
+      themeAccent: settings.themeAccent,
+      themeBg: settings.themeBg,
+      themeSurface: settings.themeSurface,
+    });
+  }, [settings.themeAccent, settings.themeBg, settings.themeSurface]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);

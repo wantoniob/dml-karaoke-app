@@ -9,6 +9,9 @@ export interface AppSettings {
   songsPerBlock: number;
   enabledBlocks: number;
   sessionId: string;
+  themeAccent: string;
+  themeBg: string;
+  themeSurface: string;
   updatedAt?: Timestamp | null;
   updatedBy?: string;
 }

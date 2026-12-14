@@ -181,9 +181,9 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
       )}
 
       {/* Super Admin Anchor Card */}
-      <section className="bg-[#141418] border border-[#E5C92A]/35 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="bg-surface border border-accent/35 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#E5C92A]/15 text-[#E5C92A] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
             <Shield className="w-5 h-5" />
           </div>
           <div>
@@ -193,14 +193,14 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
             </p>
           </div>
         </div>
-        <span className="text-xs font-semibold text-[#E5C92A]">Activa permanente</span>
+        <span className="text-xs font-semibold text-accent">Activa permanente</span>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Authorize Moderator Form */}
         <form
           onSubmit={handleAddModerator}
-          className="lg:col-span-5 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4"
+          className="lg:col-span-5 bg-surface border border-white/10 rounded-2xl p-5 space-y-4"
         >
           <div className="space-y-1">
             <h3 className="font-display text-xl font-bold tracking-wide text-white">
@@ -221,7 +221,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="animador@gmail.com"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -234,7 +234,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="DJ Camilo"
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-[#E5C92A] focus:outline-none"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -243,7 +243,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as 'moderator' | 'admin')}
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
                 >
                   <option value="moderator">Moderador</option>
                   <option value="admin">Administrador</option>
@@ -264,7 +264,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                     onChange={(e) =>
                       setPermissions((prev) => ({ ...prev, [item.key]: e.target.checked }))
                     }
-                    className="mt-0.5 w-4 h-4 accent-[#E5C92A] cursor-pointer"
+                    className="mt-0.5 w-4 h-4 accent-accent cursor-pointer"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-white">{item.label}</p>
@@ -278,7 +278,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
           <button
             type="submit"
             disabled={saving || !email.trim()}
-            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] disabled:opacity-45 text-[#0A0A0C] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-45 text-accent-ink font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
             Autorizar acceso SSO
@@ -287,7 +287,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
 
         {/* Moderators List & Active Staff Sessions */}
         <div className="lg:col-span-7 space-y-6">
-          <section className="bg-[#141418] border border-white/10 rounded-2xl overflow-hidden">
+          <section className="bg-surface border border-white/10 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
               <h3 className="font-display text-xl font-bold tracking-wide text-white">
                 Moderadores autorizados ({moderators.length})
@@ -372,7 +372,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                               onClick={() => handleTogglePermission(mod, perm.key)}
                               className={`px-3 py-2 min-h-[38px] rounded-xl text-left text-xs font-medium border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                                 enabled
-                                  ? 'bg-[#E5C92A]/12 border-[#E5C92A]/35 text-[#F5F5F2]'
+                                  ? 'bg-accent/12 border-accent/35 text-[#F5F5F2]'
                                   : 'bg-[#0B0B0E] border-white/8 text-[#8C8C96]'
                               }`}
                             >
@@ -393,7 +393,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
 
           {/* Recent SSO Login Activity */}
           {staffProfiles.length > 0 && (
-            <section className="bg-[#141418] border border-white/10 rounded-2xl overflow-hidden">
+            <section className="bg-surface border border-white/10 rounded-2xl overflow-hidden">
               <div className="px-5 py-3.5 border-b border-white/8">
                 <h4 className="font-display text-lg font-bold tracking-wide text-[#F5F5F2]">
                   Últimos accesos Google SSO

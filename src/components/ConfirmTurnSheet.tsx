@@ -90,7 +90,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md bg-[#141418] border-t sm:border border-white/12 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe shadow-2xl">
+      <div className="w-full sm:max-w-md bg-surface border-t sm:border border-white/12 rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-safe shadow-2xl">
         {/* Mobile grab handle */}
         <div className="w-10 h-1.5 rounded-full bg-white/15 mx-auto mb-4 sm:hidden" />
 
@@ -107,7 +107,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
                 ¡Turno confirmado!
               </h3>
               <p className="text-sm text-[#A3A3A0]">
-                <strong className="text-[#E5C92A]">{trimmedName}</strong>, quedaste en el{' '}
+                <strong className="text-accent">{trimmedName}</strong>, quedaste en el{' '}
                 <strong className="text-white">Bloque {confirmed.blockNumber}</strong> (cupo{' '}
                 {confirmed.slotNumber} de {confirmed.songsPerBlock}):
               </p>
@@ -133,13 +133,13 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
                 }
                 className="flex-1 min-h-[48px] px-4 rounded-xl bg-white/8 hover:bg-white/14 text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <FileText className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+                <FileText className="w-4 h-4 text-accent" aria-hidden="true" />
                 Ver letra
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#E5C92A] text-[#0A0A0C] font-bold text-sm hover:bg-[#F2DA44] transition-colors cursor-pointer"
+                className="flex-1 min-h-[48px] px-4 rounded-xl bg-accent text-accent-ink font-bold text-sm hover:bg-accent-hover transition-colors cursor-pointer"
               >
                 Ver lista de espera
               </button>
@@ -173,7 +173,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
             {/* Selected Song Summary */}
             <div className="bg-[#0B0B0E] border border-white/10 rounded-2xl p-4 flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <p className="text-xs font-medium text-[#E5C92A]">
+                <p className="text-xs font-medium text-accent">
                   {nextAvailableBlock
                     ? `Bloque ${nextAvailableBlock.blockNumber} · Cupo ${nextAvailableBlock.usedSlots + 1} de ${nextAvailableBlock.maxSlots}`
                     : 'Sin cupos en los bloques habilitados'}
@@ -188,7 +188,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
                 onClick={() => onViewLyrics({ title: song.title, artist: song.artist })}
                 className="shrink-0 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-[#F5F5F2] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5 text-[#E5C92A]" aria-hidden="true" />
+                <FileText className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 Letra
               </button>
             </div>
@@ -218,7 +218,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
                     setErrorMsg(null);
                   }}
                   placeholder="Digita tu nombre aquí..."
-                  className="w-full min-h-[48px] pl-10 pr-4 py-3 rounded-xl bg-[#0B0B0E] text-white placeholder-[#6E6E77] text-sm border border-white/15 focus:border-[#E5C92A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C92A]"
+                  className="w-full min-h-[48px] pl-10 pr-4 py-3 rounded-xl bg-[#0B0B0E] text-white placeholder-[#6E6E77] text-sm border border-white/15 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
               </div>
               <p className="text-xs text-[#8E8E98]">
@@ -246,7 +246,7 @@ export const ConfirmTurnSheet: React.FC<ConfirmTurnSheetProps> = ({
               <button
                 type="submit"
                 disabled={!canConfirm}
-                className="flex-[1.6] min-h-[48px] px-4 rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] disabled:opacity-45 disabled:hover:bg-[#E5C92A] text-[#0A0A0C] font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="flex-[1.6] min-h-[48px] px-4 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-45 disabled:hover:bg-accent text-accent-ink font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 {submitting ? (
                   <>

@@ -15,6 +15,9 @@ export const DEFAULT_APP_SETTINGS = {
   songsPerBlock: 10,
   enabledBlocks: 2,
   sessionId: 'jornada_1',
+  themeAccent: '#E5C92A',
+  themeBg: '#0A0A0C',
+  themeSurface: '#141418',
 };
 
 export const GENRE_OPTIONS = [

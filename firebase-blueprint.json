@@ -48,6 +48,21 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Identifier of the active karaoke night session used to group block quotas."
         },
+        "themeAccent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Primary hex accent color for buttons, active tabs, and highlights."
+        },
+        "themeBg": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Base dark background hex color and gradient scrim tone."
+        },
+        "themeSurface": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Card and panel surface hex color."
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time",

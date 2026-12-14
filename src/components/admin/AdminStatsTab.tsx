@@ -68,7 +68,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
     <div className="space-y-6">
       {/* 4-column KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#141418] border border-white/10 rounded-2xl p-5">
+        <div className="bg-surface border border-white/10 rounded-2xl p-5">
           <p className="text-xs text-[#A3A3A0]">Turnos registrados</p>
           <p className="font-mono text-3xl font-semibold text-white tabular-nums mt-1">
             {stats.totalTurns}
@@ -78,7 +78,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
           </p>
         </div>
 
-        <div className="bg-[#141418] border border-white/10 rounded-2xl p-5">
+        <div className="bg-surface border border-white/10 rounded-2xl p-5">
           <p className="text-xs text-[#A3A3A0]">Interpretadas</p>
           <p className="font-mono text-3xl font-semibold text-emerald-400 tabular-nums mt-1">
             {stats.completed}
@@ -88,9 +88,9 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
           </p>
         </div>
 
-        <div className="bg-[#141418] border border-white/10 rounded-2xl p-5">
+        <div className="bg-surface border border-white/10 rounded-2xl p-5">
           <p className="text-xs text-[#A3A3A0]">Canciones disponibles</p>
-          <p className="font-mono text-3xl font-semibold text-[#E5C92A] tabular-nums mt-1">
+          <p className="font-mono text-3xl font-semibold text-accent tabular-nums mt-1">
             {stats.availableSongs}
           </p>
           <p className="text-xs text-[#8C8C96] mt-1">
@@ -98,7 +98,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
           </p>
         </div>
 
-        <div className="bg-[#141418] border border-white/10 rounded-2xl p-5">
+        <div className="bg-surface border border-white/10 rounded-2xl p-5">
           <p className="text-xs text-[#A3A3A0]">Reservadas en cola</p>
           <p className="font-mono text-3xl font-semibold text-white tabular-nums mt-1">
             {stats.reservedSongs}
@@ -109,7 +109,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Top Requested Songs */}
-        <section className="lg:col-span-6 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4">
+        <section className="lg:col-span-6 bg-surface border border-white/10 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-xl font-bold tracking-wide text-white">
               Canciones más pedidas
@@ -132,13 +132,13 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
                         {song.title}{' '}
                         <span className="text-[#8C8C96] font-normal">· {song.artist}</span>
                       </span>
-                      <span className="font-mono text-[#E5C92A] tabular-nums shrink-0">
+                      <span className="font-mono text-accent tabular-nums shrink-0">
                         {song.requestCount}
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-white/6 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#E5C92A]"
+                        className="h-full rounded-full bg-accent"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -150,7 +150,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
         </section>
 
         {/* Genre & Language Distribution */}
-        <section className="lg:col-span-6 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-5">
+        <section className="lg:col-span-6 bg-surface border border-white/10 rounded-2xl p-5 space-y-5">
           <div className="space-y-3">
             <h3 className="font-display text-xl font-bold tracking-wide text-white">
               Distribución por idioma
@@ -159,7 +159,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
               {stats.languages.map(([lang, data]) => (
                 <div key={lang} className="bg-[#0B0B0E] border border-white/8 rounded-xl p-3">
                   <p className="text-xs font-semibold text-white">{lang}</p>
-                  <p className="font-mono text-lg font-semibold text-[#E5C92A] tabular-nums mt-0.5">
+                  <p className="font-mono text-lg font-semibold text-accent tabular-nums mt-0.5">
                     {data.catalog}
                   </p>
                   <p className="text-[11px] text-[#8C8C96] tabular-nums">
@@ -199,7 +199,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
         </section>
 
         {/* Top Singers */}
-        <section className="lg:col-span-12 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4">
+        <section className="lg:col-span-12 bg-surface border border-white/10 rounded-2xl p-5 space-y-4">
           <h3 className="font-display text-xl font-bold tracking-wide text-white">
             Cantantes más activos
           </h3>
@@ -216,7 +216,7 @@ export const AdminStatsTab: React.FC<AdminStatsTabProps> = ({ songs, queue }) =>
                     <p className="text-xs text-[#8C8C96] font-mono">#{idx + 1}</p>
                     <p className="text-sm font-semibold text-white truncate">{name}</p>
                   </div>
-                  <span className="font-mono text-lg font-bold text-[#E5C92A] tabular-nums shrink-0">
+                  <span className="font-mono text-lg font-bold text-accent tabular-nums shrink-0">
                     {count}
                   </span>
                 </div>

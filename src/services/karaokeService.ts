@@ -15,6 +15,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { DEFAULT_APP_SETTINGS, INITIAL_SONGS_CATALOG, type SeedSongInput } from '../data/initialCatalog';
 import type { AppSettings, ModeratorPermissions, QueueEntry, Song } from '../types/karaoke';
 import { encodeEmailKey, generateSafeId, normalizeText } from '../utils/text';
+import { normalizeHex } from '../utils/colorPalette';
 
 export interface ReservationResult {
   queueId: string;
@@ -530,6 +531,10 @@ export async function saveAppSettings(
       .replace(/[^a-zA-Z0-9_-]/g, '')
       .slice(0, 64) || DEFAULT_APP_SETTINGS.sessionId;
 
+  const safeAccent = normalizeHex(settings.themeAccent, DEFAULT_APP_SETTINGS.themeAccent);
+  const safeBg = normalizeHex(settings.themeBg, DEFAULT_APP_SETTINGS.themeBg);
+  const safeSurface = normalizeHex(settings.themeSurface, DEFAULT_APP_SETTINGS.themeSurface);
+
   try {
     await setDoc(doc(db, 'settings', 'app'), {
       appName: settings.appName.trim().slice(0, 60) || DEFAULT_APP_SETTINGS.appName,
@@ -540,6 +545,9 @@ export async function saveAppSettings(
       songsPerBlock: clampedSongsPerBlock,
       enabledBlocks: clampedEnabledBlocks,
       sessionId: safeSessionId,
+      themeAccent: safeAccent,
+      themeBg: safeBg,
+      themeSurface: safeSurface,
       updatedAt: serverTimestamp(),
       updatedBy: staffUid,
     });

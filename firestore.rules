@@ -101,6 +101,10 @@ service cloud.firestore {
     // Validation Blueprints (Anti-Update-Gap)
     // =========================================================================
 
+    function isValidHexColor(val) {
+      return val is string && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
     function isValidAppSettings(data) {
       return data.keys().hasAll([
           'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
@@ -110,6 +114,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
           'overlayOpacity', 'songsPerBlock', 'enabledBlocks', 'sessionId',
+          'themeAccent', 'themeBg', 'themeSurface',
           'updatedAt', 'updatedBy'
         ])
         && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60
@@ -120,6 +125,9 @@ service cloud.firestore {
         && data.songsPerBlock is int && data.songsPerBlock >= 1 && data.songsPerBlock <= 50
         && data.enabledBlocks is int && data.enabledBlocks >= 1 && data.enabledBlocks <= 20
         && isValidSessionId(data.sessionId)
+        && (!('themeAccent' in data) || isValidHexColor(data.themeAccent))
+        && (!('themeBg' in data) || isValidHexColor(data.themeBg))
+        && (!('themeSurface' in data) || isValidHexColor(data.themeSurface))
         && data.updatedAt is timestamp
         && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
     }
@@ -248,6 +256,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'appName', 'subtitle', 'logoUrl', 'backgroundUrl',
               'overlayOpacity', 'songsPerBlock', 'enabledBlocks', 'sessionId',
+              'themeAccent', 'themeBg', 'themeSurface',
               'updatedAt', 'updatedBy'
             ])
           )

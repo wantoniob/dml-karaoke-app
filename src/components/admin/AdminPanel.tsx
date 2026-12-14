@@ -69,8 +69,8 @@ export const AdminPanel: React.FC = () => {
 
   if (!authReady) {
     return (
-      <div className="bg-[#141418]/92 border border-white/10 rounded-2xl p-12 flex flex-col items-center justify-center gap-3 text-center">
-        <Loader2 className="w-6 h-6 text-[#E5C92A] animate-spin" />
+      <div className="bg-surface/92 border border-white/10 rounded-2xl p-12 flex flex-col items-center justify-center gap-3 text-center">
+        <Loader2 className="w-6 h-6 text-accent animate-spin" />
         <p className="text-xs text-[#A3A3A0]">Verificando sesión de Google...</p>
       </div>
     );
@@ -79,8 +79,8 @@ export const AdminPanel: React.FC = () => {
   // 1. Not Signed In -> Google SSO Login Card
   if (!user) {
     return (
-      <div className="max-w-md mx-auto bg-[#141418]/95 backdrop-blur-md border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-6">
-        <div className="w-14 h-14 rounded-2xl bg-[#E5C92A]/15 text-[#E5C92A] flex items-center justify-center mx-auto">
+      <div className="max-w-md mx-auto bg-surface/95 backdrop-blur-md border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-6">
+        <div className="w-14 h-14 rounded-2xl bg-accent/15 text-accent flex items-center justify-center mx-auto">
           <ShieldCheck className="w-7 h-7" />
         </div>
 
@@ -102,7 +102,7 @@ export const AdminPanel: React.FC = () => {
         <button
           type="button"
           onClick={signInWithGoogle}
-          className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] font-bold text-sm flex items-center justify-center gap-3 transition-colors cursor-pointer"
+          className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-accent hover:bg-accent-hover text-accent-ink font-bold text-sm flex items-center justify-center gap-3 transition-colors cursor-pointer"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -123,7 +123,7 @@ export const AdminPanel: React.FC = () => {
   // 2. Signed in, but NOT Super Admin and NOT an active authorized Moderator
   if (!access.isAuthorizedStaff) {
     return (
-      <div className="max-w-md mx-auto bg-[#141418]/95 backdrop-blur-md border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-5">
+      <div className="max-w-md mx-auto bg-surface/95 backdrop-blur-md border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-5">
         <div className="w-14 h-14 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-7 h-7" />
         </div>
@@ -143,7 +143,7 @@ export const AdminPanel: React.FC = () => {
           <button
             type="button"
             onClick={signInWithGoogle}
-            className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-[#E5C92A] text-[#0A0A0C] font-bold text-xs hover:bg-[#F2DA44] transition-colors cursor-pointer"
+            className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-accent text-accent-ink font-bold text-xs hover:bg-accent-hover transition-colors cursor-pointer"
           >
             Cambiar cuenta Google
           </button>
@@ -163,7 +163,7 @@ export const AdminPanel: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Staff Identity & Tabs Bar */}
-      <div className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div className="bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             {user.photoURL ? (
@@ -174,7 +174,7 @@ export const AdminPanel: React.FC = () => {
                 className="w-10 h-10 rounded-full object-cover border border-white/15 shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-[#E5C92A] text-[#0A0A0C] font-bold flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-accent text-accent-ink font-bold flex items-center justify-center shrink-0">
                 {(user.email || 'A').charAt(0).toUpperCase()}
               </div>
             )}
@@ -199,7 +199,7 @@ export const AdminPanel: React.FC = () => {
         </div>
 
         {isSeeding && (
-          <div className="px-4 py-2.5 rounded-xl bg-[#E5C92A]/12 border border-[#E5C92A]/30 text-xs text-[#E5C92A] flex items-center gap-2">
+          <div className="px-4 py-2.5 rounded-xl bg-accent/12 border border-accent/30 text-xs text-accent flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             Cargando las 86 canciones iniciales de K-RAOKE DML en Firestore...
           </div>
@@ -222,7 +222,7 @@ export const AdminPanel: React.FC = () => {
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                    ? 'bg-accent text-accent-ink'
                     : 'bg-[#0B0B0E] text-[#A3A3A0] hover:text-white border border-white/8'
                 }`}
               >

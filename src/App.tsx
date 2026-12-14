@@ -89,7 +89,7 @@ const KaraokeShell: React.FC = () => {
   return (
     <div className="min-h-screen relative text-[#F5F5F2] flex flex-col">
       {/* Configurable Full-Viewport Background Image with Measured Contrast Scrim */}
-      <div className="fixed inset-0 z-0 pointer-events-none bg-[#0A0A0C]">
+      <div className="fixed inset-0 z-0 pointer-events-none bg-stage">
         {settings.backgroundUrl && (
           <img
             src={settings.backgroundUrl}
@@ -102,22 +102,22 @@ const KaraokeShell: React.FC = () => {
         <div
           className="absolute inset-0"
           style={{
-            background: `linear-gradient(180deg, rgba(10,10,12,${Math.max(
+            background: `linear-gradient(180deg, rgba(var(--theme-bg-rgb),${Math.max(
               0.5,
               overlay - 0.08
-            )}) 0%, rgba(10,10,12,${overlay}) 42%, rgba(10,10,12,0.96) 100%)`,
+            )}) 0%, rgba(var(--theme-bg-rgb),${overlay}) 42%, rgba(var(--theme-bg-rgb),0.96) 100%)`,
           }}
         />
       </div>
 
       {/* Top Navigation Bar — Desktop 3-Zone Contract + Mobile Integrated Top Tabs (avoids bottom overlays like Netlify badges) */}
-      <header className="sticky top-0 z-30 bg-[#0A0A0C]/90 backdrop-blur-md border-b border-white/8">
+      <header className="sticky top-0 z-30 bg-stage/90 backdrop-blur-md border-b border-white/8">
         <div className="max-w-6xl mx-auto h-[52px] sm:h-16 px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => setView('catalog')}
-            className="font-display text-2xl font-extrabold tracking-wide text-white hover:text-[#E5C92A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-2xl font-extrabold tracking-wide text-white hover:text-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {settings.appName}
           </button>
@@ -132,7 +132,7 @@ const KaraokeShell: React.FC = () => {
               onClick={() => setView('catalog')}
               className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                 view === 'catalog'
-                  ? 'text-[#E5C92A] border-[#E5C92A]'
+                  ? 'text-accent border-accent'
                   : 'text-[#A3A3A0] border-transparent hover:text-white'
               }`}
             >
@@ -143,7 +143,7 @@ const KaraokeShell: React.FC = () => {
               onClick={() => setView('queue')}
               className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                 view === 'queue'
-                  ? 'text-[#E5C92A] border-[#E5C92A]'
+                  ? 'text-accent border-accent'
                   : 'text-[#A3A3A0] border-transparent hover:text-white'
               }`}
             >
@@ -154,7 +154,7 @@ const KaraokeShell: React.FC = () => {
               onClick={() => setView('admin')}
               className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                 view === 'admin'
-                  ? 'text-[#E5C92A] border-[#E5C92A]'
+                  ? 'text-accent border-accent'
                   : 'text-[#A3A3A0] border-transparent hover:text-white'
               }`}
             >
@@ -168,7 +168,7 @@ const KaraokeShell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setView('queue')}
-                className="px-4 py-2 min-h-[38px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-accent hover:bg-accent-hover text-accent-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 Ver cola ({activeQueueCount})
               </button>
@@ -176,7 +176,7 @@ const KaraokeShell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setView('catalog')}
-                className="px-4 py-2 min-h-[38px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="px-4 py-2 min-h-[38px] rounded-xl bg-accent hover:bg-accent-hover text-accent-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 Pedir canción
               </button>
@@ -195,7 +195,7 @@ const KaraokeShell: React.FC = () => {
               onClick={() => setView('catalog')}
               className={`flex items-center justify-center gap-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                 view === 'catalog'
-                  ? 'text-[#E5C92A] border-[#E5C92A] bg-white/[0.03]'
+                  ? 'text-accent border-accent bg-white/[0.03]'
                   : 'text-[#A3A3A0] border-transparent hover:text-white'
               }`}
             >
@@ -208,7 +208,7 @@ const KaraokeShell: React.FC = () => {
               onClick={() => setView('queue')}
               className={`flex items-center justify-center gap-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                 view === 'queue'
-                  ? 'text-[#E5C92A] border-[#E5C92A] bg-white/[0.03]'
+                  ? 'text-accent border-accent bg-white/[0.03]'
                   : 'text-[#A3A3A0] border-transparent hover:text-white'
               }`}
             >
@@ -221,7 +221,7 @@ const KaraokeShell: React.FC = () => {
               onClick={() => setView('admin')}
               className={`flex items-center justify-center gap-1.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                 view === 'admin'
-                  ? 'text-[#E5C92A] border-[#E5C92A] bg-white/[0.03]'
+                  ? 'text-accent border-accent bg-white/[0.03]'
                   : 'text-[#A3A3A0] border-transparent hover:text-white'
               }`}
             >
@@ -236,7 +236,7 @@ const KaraokeShell: React.FC = () => {
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-20 md:pb-12 space-y-5 sm:space-y-7">
         {/* Brand Identity Hero Banner (Logo + Name + Subtitle) */}
         <section className="flex items-center gap-4 sm:gap-5">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#141418]/90 border border-[#E5C92A]/40 overflow-hidden flex items-center justify-center shrink-0 shadow-lg">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-surface/90 border border-accent/40 overflow-hidden flex items-center justify-center shrink-0 shadow-lg">
             {settings.logoUrl && !logoError ? (
               <img
                 src={settings.logoUrl}
@@ -246,7 +246,7 @@ const KaraokeShell: React.FC = () => {
                 className="w-full h-full object-contain"
               />
             ) : (
-              <Mic2 className="w-8 h-8 text-[#E5C92A]" aria-hidden="true" />
+              <Mic2 className="w-8 h-8 text-accent" aria-hidden="true" />
             )}
           </div>
 
@@ -258,7 +258,7 @@ const KaraokeShell: React.FC = () => {
               {settings.appName}
             </h1>
             {settings.subtitle && (
-              <p className="text-sm sm:text-base font-medium text-[#E5C92A] truncate">
+              <p className="text-sm sm:text-base font-medium text-accent truncate">
                 {settings.subtitle}
               </p>
             )}
@@ -309,13 +309,13 @@ const KaraokeShell: React.FC = () => {
       </main>
 
       {/* Desktop Quiet Footer */}
-      <footer className="hidden md:block relative z-10 border-t border-white/8 bg-[#0A0A0C]/75">
+      <footer className="hidden md:block relative z-10 border-t border-white/8 bg-stage/75">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between text-xs text-[#8C8C96]">
           <span>{settings.appName} · Turnero en tiempo real</span>
           <button
             type="button"
             onClick={() => setView('admin')}
-            className="hover:text-[#E5C92A] transition-colors cursor-pointer"
+            className="hover:text-accent transition-colors cursor-pointer"
           >
             Acceso Administrativo
           </button>

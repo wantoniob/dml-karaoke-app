@@ -1,19 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Image as ImageIcon,
   Layers,
   Loader2,
   Minus,
+  Palette,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import type { AppSettings, BlockSummary } from '../../types/karaoke';
 import { DEFAULT_APP_SETTINGS } from '../../data/initialCatalog';
 import { saveAppSettings, updateBlockSettings } from '../../services/karaokeService';
 import { compressImageToDataUrl, generateSafeId } from '../../utils/text';
+import {
+  analyzeImageColors,
+  applyThemeToDocument,
+  DEFAULT_THEME_PALETTE,
+  getContrastInk,
+  hexToRgbString,
+  normalizeHex,
+  type ImagePaletteAnalysis,
+  type PaletteRecommendation,
+} from '../../utils/colorPalette';
 
 interface AdminBrandingTabProps {
   settings: AppSettings;
@@ -35,6 +48,14 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
   const [enabledBlocks, setEnabledBlocks] = useState(settings.enabledBlocks);
   const [sessionId, setSessionId] = useState(settings.sessionId);
 
+  const [themeAccent, setThemeAccent] = useState(settings.themeAccent);
+  const [themeBg, setThemeBg] = useState(settings.themeBg);
+  const [themeSurface, setThemeSurface] = useState(settings.themeSurface);
+
+  const [paletteAnalysis, setPaletteAnalysis] = useState<ImagePaletteAnalysis | null>(null);
+  const [extractingSource, setExtractingSource] = useState<'logo' | 'bg' | 'both' | null>(null);
+  const [paletteError, setPaletteError] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [resettingSession, setResettingSession] = useState(false);
   const [confirmResetSession, setConfirmResetSession] = useState(false);
@@ -53,7 +74,66 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
     setSongsPerBlock(settings.songsPerBlock);
     setEnabledBlocks(settings.enabledBlocks);
     setSessionId(settings.sessionId);
+    setThemeAccent(settings.themeAccent);
+    setThemeBg(settings.themeBg);
+    setThemeSurface(settings.themeSurface);
   }, [settings]);
+
+  // Live preview the draft theme across the app while editing; restore saved theme on unmount if unsaved
+  useEffect(() => {
+    applyThemeToDocument({ themeAccent, themeBg, themeSurface });
+  }, [themeAccent, themeBg, themeSurface]);
+
+  useEffect(() => {
+    return () => {
+      applyThemeToDocument({
+        themeAccent: settings.themeAccent,
+        themeBg: settings.themeBg,
+        themeSurface: settings.themeSurface,
+      });
+    };
+  }, [settings.themeAccent, settings.themeBg, settings.themeSurface]);
+
+  const runPaletteExtraction = async (
+    mode: 'logo' | 'bg' | 'both',
+    overrideLogo?: string,
+    overrideBg?: string
+  ) => {
+    const activeLogo = overrideLogo ?? logoUrl;
+    const activeBg = overrideBg ?? backgroundUrl;
+
+    const sources =
+      mode === 'logo'
+        ? [activeLogo]
+        : mode === 'bg'
+          ? [activeBg]
+          : [activeLogo, activeBg];
+
+    const label =
+      mode === 'logo'
+        ? 'Logo actual'
+        : mode === 'bg'
+          ? 'Imagen de fondo'
+          : 'Logo + Fondo';
+
+    if (sources.every((s) => !s.trim())) {
+      setPaletteError('Sube primero un logo o imagen de fondo para analizar sus colores.');
+      return;
+    }
+
+    setExtractingSource(mode);
+    setPaletteError(null);
+    try {
+      const analysis = await analyzeImageColors(sources, label);
+      setPaletteAnalysis(analysis);
+    } catch (err) {
+      setPaletteError(
+        err instanceof Error ? err.message : 'No se pudieron extraer los colores de la imagen.'
+      );
+    } finally {
+      setExtractingSource(null);
+    }
+  };
 
   const handleImageSelect = async (
     kind: 'logo' | 'bg',
@@ -73,6 +153,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
           preserveAlpha: true,
         });
         setLogoUrl(compressed);
+        void runPaletteExtraction('logo', compressed, backgroundUrl);
       } else {
         const compressed = await compressImageToDataUrl(file, {
           maxWidth: 1280,
@@ -82,10 +163,11 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
           preserveAlpha: false,
         });
         setBackgroundUrl(compressed);
+        void runPaletteExtraction('bg', logoUrl, compressed);
       }
       setFeedback({
         type: 'ok',
-        text: 'Imagen optimizada lista. Presiona "Guardar configuración" para publicarla en tiempo real.',
+        text: 'Imagen optimizada y paleta recomendada lista abajo. Presiona "Guardar configuración" para publicarla en tiempo real.',
       });
     } catch (err) {
       setFeedback({
@@ -96,6 +178,22 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
       setProcessingImg(null);
       e.target.value = '';
     }
+  };
+
+  const applyRecommendation = (rec: PaletteRecommendation) => {
+    setThemeAccent(rec.themeAccent);
+    setThemeBg(rec.themeBg);
+    setThemeSurface(rec.themeSurface);
+    setFeedback({
+      type: 'ok',
+      text: `Vista previa aplicada: "${rec.name}". Presiona "Guardar configuración" para publicarla a todos los usuarios.`,
+    });
+  };
+
+  const handleResetPalette = () => {
+    setThemeAccent(DEFAULT_THEME_PALETTE.themeAccent);
+    setThemeBg(DEFAULT_THEME_PALETTE.themeBg);
+    setThemeSurface(DEFAULT_THEME_PALETTE.themeSurface);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -113,12 +211,15 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
           songsPerBlock,
           enabledBlocks,
           sessionId,
+          themeAccent: normalizeHex(themeAccent, DEFAULT_THEME_PALETTE.themeAccent),
+          themeBg: normalizeHex(themeBg, DEFAULT_THEME_PALETTE.themeBg),
+          themeSurface: normalizeHex(themeSurface, DEFAULT_THEME_PALETTE.themeSurface),
         },
         staffUid
       );
       setFeedback({
         type: 'ok',
-        text: 'Configuración de bloques y apariencia guardada en tiempo real para todos los dispositivos.',
+        text: 'Configuración de bloques, imágenes y paleta de colores guardada en tiempo real para todos los dispositivos.',
       });
     } catch (err) {
       setFeedback({
@@ -160,6 +261,13 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
   };
 
   const totalCapacity = songsPerBlock * enabledBlocks;
+  const previewBgRgb = hexToRgbString(themeBg);
+  const previewAccentInk = getContrastInk(themeAccent);
+
+  const hasUnsavedPaletteChanges =
+    themeAccent.toUpperCase() !== settings.themeAccent.toUpperCase() ||
+    themeBg.toUpperCase() !== settings.themeBg.toUpperCase() ||
+    themeSurface.toUpperCase() !== settings.themeSurface.toUpperCase();
 
   return (
     <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -177,11 +285,11 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
         )}
 
         {/* Section 1: Karaoke Blocks & Slot Limits */}
-        <section className="bg-[#141418] border border-[#E5C92A]/30 rounded-2xl p-5 sm:p-6 space-y-5">
+        <section className="bg-surface border border-accent/30 rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+                <Layers className="w-4 h-4 text-accent" aria-hidden="true" />
                 <h3 className="font-display text-2xl font-bold tracking-wide text-white">
                   Bloques de Karaoke y cupos
                 </h3>
@@ -219,7 +327,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                   onChange={(e) =>
                     setSongsPerBlock(Math.min(50, Math.max(1, Number(e.target.value) || 1)))
                   }
-                  className="w-full min-h-[44px] text-center font-mono text-lg font-bold text-[#E5C92A] bg-[#141418] border border-white/10 rounded-xl focus:border-[#E5C92A] focus:outline-none tabular-nums"
+                  className="w-full min-h-[44px] text-center font-mono text-lg font-bold text-accent bg-surface border border-white/10 rounded-xl focus:border-accent focus:outline-none tabular-nums"
                 />
                 <button
                   type="button"
@@ -259,7 +367,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                   onChange={(e) =>
                     setEnabledBlocks(Math.min(20, Math.max(1, Number(e.target.value) || 1)))
                   }
-                  className="w-full min-h-[44px] text-center font-mono text-lg font-bold text-[#E5C92A] bg-[#141418] border border-white/10 rounded-xl focus:border-[#E5C92A] focus:outline-none tabular-nums"
+                  className="w-full min-h-[44px] text-center font-mono text-lg font-bold text-accent bg-surface border border-white/10 rounded-xl focus:border-accent focus:outline-none tabular-nums"
                 />
                 <button
                   type="button"
@@ -271,7 +379,9 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                 </button>
               </div>
               <p className="text-[11px] text-[#8C8C96]">
-                Capacidad total: <strong className="text-[#F5F5F2] font-mono tabular-nums">{totalCapacity}</strong> turnos
+                Capacidad total:{' '}
+                <strong className="text-[#F5F5F2] font-mono tabular-nums">{totalCapacity}</strong>{' '}
+                turnos
               </p>
             </div>
           </div>
@@ -292,7 +402,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                   </span>
                   <span
                     className={`font-mono text-xs font-semibold tabular-nums ${
-                      b.isFull ? 'text-amber-400' : 'text-[#E5C92A]'
+                      b.isFull ? 'text-amber-400' : 'text-accent'
                     }`}
                   >
                     {b.usedSlots}/{b.maxSlots}
@@ -313,7 +423,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                   type="button"
                   disabled={resettingSession}
                   onClick={handleStartNewSession}
-                  className="px-3.5 py-2 min-h-[40px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="px-3.5 py-2 min-h-[40px] rounded-xl bg-accent text-accent-ink text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   {resettingSession && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Confirmar reinicio
@@ -340,13 +450,13 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
         </section>
 
         {/* Section 2: Brand Identity & Background */}
-        <section className="bg-[#141418] border border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
+        <section className="bg-surface border border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="space-y-1">
             <h3 className="font-display text-2xl font-bold tracking-wide text-white">
               Identidad visual y fondo
             </h3>
             <p className="text-xs text-[#A3A3A0]">
-              Los cambios se reflejan al instante en todos los dispositivos.
+              Al subir un nuevo logo o fondo, la app analizará automáticamente sus colores para sugerirte paletas personalizadas.
             </p>
           </div>
 
@@ -362,7 +472,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
                 placeholder="K-RAOKE DML"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -376,7 +486,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="Con Banda en Vivo · Pereira"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -388,7 +498,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
               <button
                 type="button"
                 onClick={() => setLogoUrl(DEFAULT_APP_SETTINGS.logoUrl)}
-                className="text-xs text-[#A3A3A0] hover:text-[#E5C92A] inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs text-[#A3A3A0] hover:text-accent inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Restaurar DML
@@ -442,7 +552,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
               <button
                 type="button"
                 onClick={() => setBackgroundUrl(DEFAULT_APP_SETTINGS.backgroundUrl)}
-                className="text-xs text-[#A3A3A0] hover:text-[#E5C92A] inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs text-[#A3A3A0] hover:text-accent inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Restaurar fondo DML
@@ -495,7 +605,7 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
               <label htmlFor="overlay-opacity" className="font-semibold text-[#D1D1CC]">
                 Oscurecimiento del fondo (contraste)
               </label>
-              <span className="font-mono text-[#E5C92A] tabular-nums">
+              <span className="font-mono text-accent tabular-nums">
                 {Math.round(overlayOpacity * 100)}%
               </span>
             </div>
@@ -507,25 +617,295 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
               step={0.05}
               value={overlayOpacity}
               onChange={(e) => setOverlayOpacity(Number(e.target.value))}
-              className="w-full accent-[#E5C92A] cursor-pointer"
+              className="w-full accent-accent cursor-pointer"
             />
           </div>
+        </section>
 
-          <button
-            type="submit"
-            disabled={saving || processingImg !== null}
-            className="w-full sm:w-auto px-6 py-3 min-h-[48px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] disabled:opacity-45 text-[#0A0A0C] font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Guardar configuración
-          </button>
+        {/* Section 3: Smart Color Palette Studio (Extract from Logo / Background + Recommendations + Custom Pickers) */}
+        <section className="bg-surface border border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Palette className="w-4 h-4 text-accent" aria-hidden="true" />
+                <h3 className="font-display text-2xl font-bold tracking-wide text-white">
+                  Paleta de colores inteligente
+                </h3>
+              </div>
+              <p className="text-xs text-[#A3A3A0]">
+                Extrae automáticamente los colores de tu Logo o Fondo y recibe 3 paletas recomendadas con contraste listo para escenarios oscuros.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleResetPalette}
+              className="text-xs text-[#A3A3A0] hover:text-accent inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Paleta DML
+            </button>
+          </div>
+
+          {/* Extraction Action Buttons */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              disabled={extractingSource !== null || !logoUrl}
+              onClick={() => void runPaletteExtraction('logo')}
+              className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] hover:bg-white/[0.06] border border-white/12 hover:border-accent/50 text-xs font-semibold text-white inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer"
+            >
+              {extractingSource === 'logo' ? (
+                <Loader2 className="w-4 h-4 animate-spin text-accent" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-accent" />
+              )}
+              Extraer del Logo
+            </button>
+
+            <button
+              type="button"
+              disabled={extractingSource !== null || !backgroundUrl}
+              onClick={() => void runPaletteExtraction('bg')}
+              className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] hover:bg-white/[0.06] border border-white/12 hover:border-accent/50 text-xs font-semibold text-white inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer"
+            >
+              {extractingSource === 'bg' ? (
+                <Loader2 className="w-4 h-4 animate-spin text-accent" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-accent" />
+              )}
+              Extraer del Fondo
+            </button>
+
+            <button
+              type="button"
+              disabled={extractingSource !== null || (!logoUrl && !backgroundUrl)}
+              onClick={() => void runPaletteExtraction('both')}
+              className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] hover:bg-white/[0.06] border border-white/12 hover:border-accent/50 text-xs font-semibold text-white inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer"
+            >
+              {extractingSource === 'both' ? (
+                <Loader2 className="w-4 h-4 animate-spin text-accent" />
+              ) : (
+                <Palette className="w-4 h-4 text-accent" />
+              )}
+              Combinar ambos
+            </button>
+          </div>
+
+          {paletteError && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+              {paletteError}
+            </div>
+          )}
+
+          {/* Extracted Swatches & Curated Recommendations */}
+          {paletteAnalysis && (
+            <div className="space-y-4 pt-2 border-t border-white/8">
+              {/* Raw Dominant Swatches */}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#D1D1CC]">
+                  Colores detectados ({paletteAnalysis.recommendations[0]?.sourceLabel}) · Toca uno para usarlo como acento
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {paletteAnalysis.extractedSwatches.map((hex) => {
+                    const isSelected = themeAccent.toUpperCase() === hex.toUpperCase();
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => setThemeAccent(hex)}
+                        className={`px-2.5 py-1.5 rounded-xl border text-xs font-mono flex items-center gap-2 transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-white/12 border-accent text-white'
+                            : 'bg-[#0B0B0E] border-white/10 text-[#C7C5B8] hover:border-white/25'
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-white/20 shrink-0"
+                          style={{ backgroundColor: hex }}
+                        />
+                        {hex}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3 Curated Recommended Palettes */}
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-[#D1D1CC]">
+                  Paletas recomendadas para tu app
+                </p>
+                <div className="grid grid-cols-1 gap-3">
+                  {paletteAnalysis.recommendations.map((rec) => {
+                    const isActive =
+                      themeAccent.toUpperCase() === rec.themeAccent.toUpperCase() &&
+                      themeBg.toUpperCase() === rec.themeBg.toUpperCase() &&
+                      themeSurface.toUpperCase() === rec.themeSurface.toUpperCase();
+                    const recInk = getContrastInk(rec.themeAccent);
+
+                    return (
+                      <div
+                        key={rec.id}
+                        className={`rounded-2xl p-3.5 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          isActive
+                            ? 'bg-white/[0.06] border-accent/70'
+                            : 'bg-[#0B0B0E] border-white/10 hover:border-white/20'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          {/* 3-Color Swatch Strip */}
+                          <div className="flex items-center -space-x-1.5 shrink-0 pt-0.5">
+                            <span
+                              title={`Acento: ${rec.themeAccent}`}
+                              className="w-7 h-7 rounded-full border-2 border-[#141418] shadow"
+                              style={{ backgroundColor: rec.themeAccent }}
+                            />
+                            <span
+                              title={`Tarjetas: ${rec.themeSurface}`}
+                              className="w-7 h-7 rounded-full border-2 border-[#141418] shadow"
+                              style={{ backgroundColor: rec.themeSurface }}
+                            />
+                            <span
+                              title={`Fondo: ${rec.themeBg}`}
+                              className="w-7 h-7 rounded-full border-2 border-[#141418] shadow"
+                              style={{ backgroundColor: rec.themeBg }}
+                            />
+                          </div>
+
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="text-sm font-bold text-white">{rec.name}</p>
+                            <p className="text-xs text-[#A3A3A0] leading-snug">
+                              {rec.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => applyRecommendation(rec)}
+                          style={
+                            isActive
+                              ? undefined
+                              : { backgroundColor: rec.themeAccent, color: recInk }
+                          }
+                          className={`min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity cursor-pointer ${
+                            isActive
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                              : 'hover:opacity-90'
+                          }`}
+                        >
+                          {isActive ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              Aplicada
+                            </>
+                          ) : (
+                            'Aplicar'
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Manual Fine-Tune Color Pickers */}
+          <div className="pt-3 border-t border-white/8 space-y-3">
+            <p className="text-xs font-semibold text-[#D1D1CC]">
+              Ajuste fino de colores activos
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Accent Picker */}
+              <label className="bg-[#0B0B0E] border border-white/10 rounded-xl p-3 flex items-center gap-3 cursor-pointer hover:border-white/20">
+                <input
+                  type="color"
+                  value={themeAccent}
+                  onChange={(e) => setThemeAccent(e.target.value.toUpperCase())}
+                  className="w-9 h-9 rounded-lg border border-white/15 bg-transparent cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white">Color principal</p>
+                  <p className="text-[11px] font-mono text-[#A3A3A0]">{themeAccent}</p>
+                </div>
+              </label>
+
+              {/* Surface Picker */}
+              <label className="bg-[#0B0B0E] border border-white/10 rounded-xl p-3 flex items-center gap-3 cursor-pointer hover:border-white/20">
+                <input
+                  type="color"
+                  value={themeSurface}
+                  onChange={(e) => setThemeSurface(e.target.value.toUpperCase())}
+                  className="w-9 h-9 rounded-lg border border-white/15 bg-transparent cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white">Tarjetas</p>
+                  <p className="text-[11px] font-mono text-[#A3A3A0]">{themeSurface}</p>
+                </div>
+              </label>
+
+              {/* Background Picker */}
+              <label className="bg-[#0B0B0E] border border-white/10 rounded-xl p-3 flex items-center gap-3 cursor-pointer hover:border-white/20">
+                <input
+                  type="color"
+                  value={themeBg}
+                  onChange={(e) => setThemeBg(e.target.value.toUpperCase())}
+                  className="w-9 h-9 rounded-lg border border-white/15 bg-transparent cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-white">Fondo base</p>
+                  <p className="text-[11px] font-mono text-[#A3A3A0]">{themeBg}</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={saving || processingImg !== null}
+              className="w-full sm:w-auto px-6 py-3 min-h-[48px] rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-45 text-accent-ink font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              Guardar configuración
+            </button>
+            {hasUnsavedPaletteChanges && (
+              <span className="text-xs text-accent">
+                Tienes cambios de color en vista previa sin guardar.
+              </span>
+            )}
+          </div>
         </section>
       </div>
 
       {/* Live Visual Preview Card */}
-      <aside className="lg:col-span-5 lg:sticky lg:top-20 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-3">
-        <p className="text-xs font-semibold text-[#A3A3A0]">Vista previa en móvil</p>
-        <div className="relative rounded-2xl overflow-hidden border border-white/12 aspect-[9/14] bg-[#0A0A0C]">
+      <aside className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-white/10 rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-[#A3A3A0]">Vista previa en móvil</p>
+          <div className="flex items-center gap-1.5">
+            <span
+              className="w-3.5 h-3.5 rounded-full border border-white/20"
+              style={{ backgroundColor: themeAccent }}
+              title={`Acento: ${themeAccent}`}
+            />
+            <span
+              className="w-3.5 h-3.5 rounded-full border border-white/20"
+              style={{ backgroundColor: themeSurface }}
+              title={`Tarjetas: ${themeSurface}`}
+            />
+            <span
+              className="w-3.5 h-3.5 rounded-full border border-white/20"
+              style={{ backgroundColor: themeBg }}
+              title={`Fondo: ${themeBg}`}
+            />
+          </div>
+        </div>
+
+        <div
+          className="relative rounded-2xl overflow-hidden border border-white/12 aspect-[9/14]"
+          style={{ backgroundColor: themeBg }}
+        >
           {backgroundUrl && (
             <img
               src={backgroundUrl}
@@ -537,10 +917,10 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
           <div
             className="absolute inset-0"
             style={{
-              background: `linear-gradient(180deg, rgba(10,10,12,${Math.max(
+              background: `linear-gradient(180deg, rgba(${previewBgRgb},${Math.max(
                 0.45,
                 overlayOpacity - 0.1
-              )}) 0%, rgba(10,10,12,${overlayOpacity}) 55%, rgba(10,10,12,0.96) 100%)`,
+              )}) 0%, rgba(${previewBgRgb},${overlayOpacity}) 55%, rgba(${previewBgRgb},0.96) 100%)`,
             }}
           />
           <div className="relative z-10 p-5 h-full flex flex-col justify-between">
@@ -550,32 +930,49 @@ export const AdminBrandingTab: React.FC<AdminBrandingTabProps> = ({
                   src={logoUrl}
                   alt="Logo vista previa"
                   referrerPolicy="no-referrer"
-                  className="w-11 h-11 rounded-full object-contain bg-black/40"
+                  className="w-11 h-11 rounded-full object-contain bg-black/40 border"
+                  style={{ borderColor: `${themeAccent}66` }}
                 />
               )}
               <div className="min-w-0">
                 <p className="font-display text-2xl font-extrabold tracking-wide text-white truncate">
                   {appName || 'K-RAOKE DML'}
                 </p>
-                {subtitle && <p className="text-xs text-[#E5C92A] truncate">{subtitle}</p>}
+                {subtitle && (
+                  <p className="text-xs truncate font-medium" style={{ color: themeAccent }}>
+                    {subtitle}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="space-y-2.5">
-              <div className="bg-[#141418]/90 border border-[#E5C92A]/30 rounded-xl p-3 flex items-center justify-between text-[11px]">
+              <div
+                className="rounded-xl p-3 flex items-center justify-between text-[11px] border backdrop-blur-sm"
+                style={{
+                  backgroundColor: `${themeSurface}E6`,
+                  borderColor: `${themeAccent}50`,
+                }}
+              >
                 <span className="text-[#D1D1CC] font-medium">
                   {enabledBlocks} {enabledBlocks === 1 ? 'bloque activo' : 'bloques activos'}
                 </span>
-                <span className="font-mono text-[#E5C92A] tabular-nums">
+                <span className="font-mono tabular-nums font-bold" style={{ color: themeAccent }}>
                   {songsPerBlock} temas / bloque
                 </span>
               </div>
 
-              <div className="bg-[#141418]/90 border border-white/10 rounded-xl p-4 space-y-2">
+              <div
+                className="rounded-xl p-4 space-y-2 border border-white/10 backdrop-blur-sm"
+                style={{ backgroundColor: `${themeSurface}EB` }}
+              >
                 <p className="text-xs font-semibold text-white">MÚSICA LIGERA</p>
                 <p className="text-[11px] text-[#A3A3A0]">SODA STEREO · Español · Rock en Español</p>
                 <div className="pt-1">
-                  <span className="inline-block px-3 py-1.5 rounded-lg bg-[#E5C92A] text-[#0A0A0C] text-[11px] font-bold">
+                  <span
+                    className="inline-block px-3 py-1.5 rounded-lg text-[11px] font-bold"
+                    style={{ backgroundColor: themeAccent, color: previewAccentInk }}
+                  >
                     Pedir canción
                   </span>
                 </div>

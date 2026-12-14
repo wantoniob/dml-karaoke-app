@@ -34,9 +34,9 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#0A0A0C] text-[#F5F5F2] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#141418] border border-white/10 rounded-2xl p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-[#E5C92A]/15 text-[#E5C92A] flex items-center justify-center mx-auto">
+        <div className="min-h-screen bg-stage text-[#F5F5F2] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-surface border border-white/10 rounded-2xl p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-xl bg-accent/15 text-accent flex items-center justify-center mx-auto">
               <AlertTriangle className="w-6 h-6" />
             </div>
             <h1 className="font-display text-2xl font-bold tracking-wide">
@@ -46,7 +46,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] font-semibold text-sm hover:bg-[#F2DA44] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-accent text-accent-ink font-semibold text-sm hover:bg-accent-hover transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               Recargar aplicación

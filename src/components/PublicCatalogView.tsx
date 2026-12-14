@@ -120,7 +120,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
     <div className="space-y-5">
       {/* Unseeded DB Notice for first-time setup */}
       {isCatalogEmptyInDb && (
-        <div className="bg-[#1C1A12] border border-[#E5C92A]/35 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-[#1C1A12] border border-accent/35 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-[#F5F5F2]">
               Catálogo en modo vista previa
@@ -132,7 +132,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
           <button
             type="button"
             onClick={onOpenAdmin}
-            className="px-4 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] text-xs font-bold whitespace-nowrap shrink-0 hover:bg-[#F2DA44] transition-colors cursor-pointer"
+            className="px-4 py-2.5 min-h-[44px] rounded-xl bg-accent text-accent-ink text-xs font-bold whitespace-nowrap shrink-0 hover:bg-accent-hover transition-colors cursor-pointer"
           >
             Activar como Admin
           </button>
@@ -164,7 +164,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Step 1: Singer Name Input Card */}
         <aside className="lg:col-span-4 lg:sticky lg:top-20">
-          <section className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+          <section className="bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold tracking-wide text-[#F5F5F2]">
                 1. Tu nombre para cantar
@@ -188,10 +188,10 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                 }}
                 placeholder="Ej. Laura, Andrés, Mesa 4..."
                 autoComplete="name"
-                className={`w-full min-h-[48px] pl-10 pr-10 py-3 rounded-xl bg-[#0B0B0E] text-[#F5F5F2] placeholder-[#6E6E77] text-sm border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C92A] ${
+                className={`w-full min-h-[48px] pl-10 pr-10 py-3 rounded-xl bg-[#0B0B0E] text-[#F5F5F2] placeholder-[#6E6E77] text-sm border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   nameWarning
-                    ? 'border-[#E5C92A]'
-                    : 'border-white/10 hover:border-white/20 focus:border-[#E5C92A]'
+                    ? 'border-accent'
+                    : 'border-white/10 hover:border-white/20 focus:border-accent'
                 }`}
               />
               {singerName && (
@@ -209,7 +209,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
             <p className="text-xs text-[#A3A3A0] leading-relaxed">
               {singerName.trim().length >= 2 ? (
                 <span>
-                  Listo, <strong className="text-[#E5C92A] font-semibold">{singerName.trim()}</strong>. Toca cualquier canción del listado para separar tu turno.
+                  Listo, <strong className="text-accent font-semibold">{singerName.trim()}</strong>. Toca cualquier canción del listado para separar tu turno.
                 </span>
               ) : (
                 <span>
@@ -223,7 +223,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
         {/* Step 2: Dedicated Search Bar, Filters & Contained 10-Song Drill-Down Box */}
         <section className="lg:col-span-8 space-y-4">
           {/* Dedicated Search & Filter Bar */}
-          <div className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div className="bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold tracking-wide text-[#F5F5F2]">
                 2. Elige tu canción (A–Z)
@@ -249,7 +249,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                   }}
                   placeholder="Buscar por canción, artista, idioma o género..."
                   aria-label="Buscar canciones por nombre, artista, idioma o género"
-                  className="w-full min-h-[48px] pl-10 pr-10 py-3 rounded-xl bg-[#0B0B0E] text-[#F5F5F2] placeholder-[#6E6E77] text-sm border border-white/10 hover:border-white/20 focus:border-[#E5C92A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5C92A]"
+                  className="w-full min-h-[48px] pl-10 pr-10 py-3 rounded-xl bg-[#0B0B0E] text-[#F5F5F2] placeholder-[#6E6E77] text-sm border border-white/10 hover:border-white/20 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
                 {searchQuery && (
                   <button
@@ -269,7 +269,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                 aria-label="Mostrar filtros de idioma y género"
                 className={`sm:hidden min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                   showFiltersMobile || selectedLanguage !== 'ALL' || selectedGenre !== 'ALL'
-                    ? 'bg-[#E5C92A] text-[#0A0A0C] border-[#E5C92A]'
+                    ? 'bg-accent text-accent-ink border-accent'
                     : 'bg-[#0B0B0E] text-[#F5F5F2] border-white/10'
                 }`}
               >
@@ -297,7 +297,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                   }}
                   className={`px-3 py-2 min-h-[36px] text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     selectedLanguage === 'ALL'
-                      ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                      ? 'bg-accent text-accent-ink'
                       : 'text-[#A3A3A0] hover:text-white'
                   }`}
                 >
@@ -313,7 +313,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                     }}
                     className={`px-3 py-2 min-h-[36px] text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       selectedLanguage === lang
-                        ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                        ? 'bg-accent text-accent-ink'
                         : 'text-[#A3A3A0] hover:text-white'
                     }`}
                   >
@@ -331,7 +331,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                     setSelectedGenre(e.target.value);
                     if (!isSongBoxOpen) setIsSongBoxOpen(true);
                   }}
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0B0E] text-[#F5F5F2] text-xs font-medium border border-white/10 focus:border-[#E5C92A] focus:outline-none cursor-pointer"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0B0E] text-[#F5F5F2] text-xs font-medium border border-white/10 focus:border-accent focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Todos los géneros</option>
                   {genres.map((g) => (
@@ -350,7 +350,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                     setSelectedLanguage('ALL');
                     setSelectedGenre('ALL');
                   }}
-                  className="text-xs font-medium text-[#A3A3A0] hover:text-[#E5C92A] whitespace-nowrap px-2 py-2 min-h-[36px] self-start sm:self-center cursor-pointer"
+                  className="text-xs font-medium text-[#A3A3A0] hover:text-accent whitespace-nowrap px-2 py-2 min-h-[36px] self-start sm:self-center cursor-pointer"
                 >
                   Limpiar filtros
                 </button>
@@ -359,7 +359,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
           </div>
 
           {/* Contained Scrollable Drill-Down Song List Box (~10 songs visible without scrolling full page) */}
-          <div className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
+          <div className="bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
             {/* Box Drill-Down Header */}
             <button
               type="button"
@@ -368,7 +368,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
               className="w-full px-4 sm:px-5 py-3 border-b border-white/8 bg-[#101014]/90 flex items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Music2 className="w-4 h-4 text-[#E5C92A] shrink-0" aria-hidden="true" />
+                <Music2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                 <span className="text-xs font-semibold text-[#F5F5F2] truncate">
                   Listado de canciones (A–Z)
                 </span>
@@ -379,9 +379,9 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A3A3A0] shrink-0">
                 {isSongBoxOpen ? 'Ocultar' : 'Desplegar'}
                 {isSongBoxOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+                  <ChevronUp className="w-4 h-4 text-accent" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+                  <ChevronDown className="w-4 h-4 text-accent" aria-hidden="true" />
                 )}
               </span>
             </button>
@@ -423,7 +423,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                               <div className="min-w-0 flex-1 space-y-0.5">
                                 <p
                                   className={`text-[14px] sm:text-[15px] font-semibold text-[#F5F5F2] transition-colors truncate ${
-                                    allBlocksFull ? '' : 'group-hover:text-[#E5C92A]'
+                                    allBlocksFull ? '' : 'group-hover:text-accent'
                                   }`}
                                 >
                                   {song.title}
@@ -446,7 +446,7 @@ export const PublicCatalogView: React.FC<PublicCatalogViewProps> = ({
                                     Lleno
                                   </span>
                                 ) : (
-                                  <span className="px-3 py-1.5 rounded-xl bg-[#E5C92A]/12 text-[#E5C92A] group-hover:bg-[#E5C92A] group-hover:text-[#0A0A0C] text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1.5">
+                                  <span className="px-3 py-1.5 rounded-xl bg-accent/12 text-accent group-hover:bg-accent group-hover:text-accent-ink text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-1.5">
                                     <Mic2 className="w-3.5 h-3.5" aria-hidden="true" />
                                     Pedir
                                   </span>

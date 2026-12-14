@@ -132,10 +132,10 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
       )}
 
       {/* Live Blocks Overview & Quick Unlock Control */}
-      <section className="bg-[#141418] border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <section className="bg-surface border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-accent" aria-hidden="true" />
             <h3 className="font-display text-lg font-bold tracking-wide text-white">
               Estado de bloques ({settings.enabledBlocks} habilitados · {settings.songsPerBlock} canciones/bloque)
             </h3>
@@ -145,7 +145,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
               type="button"
               disabled={enablingBlock}
               onClick={handleEnableNextBlock}
-              className="self-start sm:self-auto px-3.5 py-2 min-h-[40px] rounded-xl bg-[#E5C92A]/15 hover:bg-[#E5C92A] text-[#E5C92A] hover:text-[#0A0A0C] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+              className="self-start sm:self-auto px-3.5 py-2 min-h-[40px] rounded-xl bg-accent/15 hover:bg-accent text-accent hover:text-accent-ink text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
             >
               {enablingBlock ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -175,7 +175,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
               </div>
               <span
                 className={`font-mono text-sm font-bold tabular-nums ${
-                  b.isFull ? 'text-amber-400' : 'text-[#E5C92A]'
+                  b.isFull ? 'text-amber-400' : 'text-accent'
                 }`}
               >
                 {b.usedSlots}/{b.maxSlots}
@@ -186,9 +186,9 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
       </section>
 
       {/* Currently Singing Section */}
-      <section className="bg-[#141418] border border-[#E5C92A]/35 rounded-2xl overflow-hidden">
+      <section className="bg-surface border border-accent/35 rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
-          <h3 className="font-display text-xl font-bold tracking-wide text-[#E5C92A]">
+          <h3 className="font-display text-xl font-bold tracking-wide text-accent">
             En escenario ahora ({singing.length})
           </h3>
           <span className="text-xs text-[#A3A3A0]">Al completar, la canción se libera sola</span>
@@ -224,7 +224,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleAction(entry, 'completed')}
-                      className="px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0A0A0C] font-bold text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-accent-ink font-bold text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                       Interpretada y liberar
@@ -247,7 +247,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
       </section>
 
       {/* Waiting Queue Control */}
-      <section className="bg-[#141418] border border-white/10 rounded-2xl overflow-hidden">
+      <section className="bg-surface border border-white/10 rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
           <h3 className="font-display text-xl font-bold tracking-wide text-white">
             Cola de espera ({waiting.length})
@@ -271,7 +271,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center font-mono text-xs font-bold tabular-nums shrink-0 mt-0.5 ${
-                        idx === 0 ? 'bg-[#E5C92A] text-[#0A0A0C]' : 'bg-white/6 text-[#D1D1CC]'
+                        idx === 0 ? 'bg-accent text-accent-ink' : 'bg-white/6 text-[#D1D1CC]'
                       }`}
                     >
                       {String(idx + 1).padStart(2, '0')}
@@ -282,7 +282,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                         {entry.songTitle} · {entry.songArtist}
                       </p>
                       <p className="text-xs text-[#8C8C96]">
-                        <span className="text-[#E5C92A] font-medium">Bloque {entry.blockNumber}</span> · {entry.songLanguage} · {entry.songGenre} · {formatRelativeTime(entry.createdAt?.toDate())}
+                        <span className="text-accent font-medium">Bloque {entry.blockNumber}</span> · {entry.songLanguage} · {entry.songGenre} · {formatRelativeTime(entry.createdAt?.toDate())}
                       </p>
                     </div>
                   </div>
@@ -292,7 +292,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleAction(entry, 'singing')}
-                      className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] font-bold text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-accent hover:bg-accent-hover text-accent-ink font-bold text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
                       Subir a tarima
@@ -324,7 +324,7 @@ export const AdminQueueTab: React.FC<AdminQueueTabProps> = ({
       </section>
 
       {/* Completed & Cancelled History */}
-      <section className="bg-[#141418] border border-white/10 rounded-2xl overflow-hidden">
+      <section className="bg-surface border border-white/10 rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between">
           <h3 className="font-display text-lg font-bold tracking-wide text-[#F5F5F2]">
             Historial reciente ({history.length})

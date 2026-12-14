@@ -269,7 +269,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleAddSong}
-          className="lg:col-span-7 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4"
+          className="lg:col-span-7 bg-surface border border-white/10 rounded-2xl p-5 space-y-4"
         >
           <h3 className="font-display text-xl font-bold tracking-wide text-white">
             Agregar nueva canción
@@ -287,7 +287,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ej. PERSIANA AMERICANA"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -300,7 +300,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
                 value={artist}
                 onChange={(e) => setArtist(e.target.value)}
                 placeholder="Ej. SODA STEREO"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white placeholder-[#6E6E77] focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -309,7 +309,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
               >
                 {LANGUAGE_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -324,7 +324,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
               <select
                 value={genre}
                 onChange={(e) => setGenre(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
               >
                 {GENRE_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -338,7 +338,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
           <button
             type="submit"
             disabled={adding || !title.trim() || !artist.trim()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] disabled:opacity-45 text-[#0A0A0C] font-bold text-xs transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-45 text-accent-ink font-bold text-xs transition-colors cursor-pointer"
           >
             {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             Agregar canción
@@ -346,7 +346,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
         </form>
 
         {/* Bulk Import (CSV / Markdown) & Clear All Card */}
-        <div className="lg:col-span-5 bg-[#141418] border border-white/10 rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-5 bg-surface border border-white/10 rounded-2xl p-5 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
               <h3 className="font-display text-xl font-bold tracking-wide text-white">
@@ -360,7 +360,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
             <button
               type="button"
               onClick={() => setShowFormatGuide((v) => !v)}
-              className="text-xs font-semibold text-[#E5C92A] hover:text-[#F2DA44] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-xs font-semibold text-accent hover:text-accent-hover inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5" />
               {showFormatGuide ? 'Ocultar guía' : 'Ver formato'}
@@ -370,7 +370,7 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
           {showFormatGuide && (
             <div className="bg-[#0B0B0E] border border-white/10 rounded-xl p-3.5 space-y-2.5 text-[11px] text-[#C9C9C4] font-mono overflow-x-auto">
               <div>
-                <p className="text-[#E5C92A] font-sans font-semibold mb-1">
+                <p className="text-accent font-sans font-semibold mb-1">
                   Estructura CSV (Género opcional):
                 </p>
                 <pre className="whitespace-pre">
@@ -380,7 +380,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                 </pre>
               </div>
               <div className="pt-2 border-t border-white/8">
-                <p className="text-[#E5C92A] font-sans font-semibold mb-1">
+                <p className="text-accent font-sans font-semibold mb-1">
                   Estructura Markdown (Tabla o lista con |):
                 </p>
                 <pre className="whitespace-pre">
@@ -404,7 +404,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
               onClick={() => setImportMode('append')}
               className={`px-3 py-2 min-h-[36px] text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 importMode === 'append'
-                  ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                  ? 'bg-accent text-accent-ink'
                   : 'text-[#A3A3A0] hover:text-white'
               }`}
             >
@@ -415,7 +415,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
               onClick={() => setImportMode('replace')}
               className={`px-3 py-2 min-h-[36px] text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 importMode === 'replace'
-                  ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                  ? 'bg-accent text-accent-ink'
                   : 'text-[#A3A3A0] hover:text-white'
               }`}
             >
@@ -451,7 +451,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
               type="button"
               disabled={seeding || clearingAll}
               onClick={handleSeedInitial}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#E5C92A]/40 text-[#E5C92A] hover:bg-[#E5C92A]/10 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-accent/40 text-accent hover:bg-accent/10 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
             >
               {seeding ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -514,7 +514,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
       </div>
 
       {/* Catalog Management Table / List */}
-      <section className="bg-[#141418] border border-white/10 rounded-2xl overflow-hidden">
+      <section className="bg-surface border border-white/10 rounded-2xl overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
             <Search
@@ -526,7 +526,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filtrar catálogo por título, artista o género..."
-              className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-xs text-white placeholder-[#6E6E77] focus:border-[#E5C92A] focus:outline-none"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-xs text-white placeholder-[#6E6E77] focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -544,7 +544,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                 onClick={() => setStatusFilter(key)}
                 className={`px-3 py-1.5 min-h-[34px] text-xs font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                   statusFilter === key
-                    ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                    ? 'bg-accent text-accent-ink'
                     : 'text-[#A3A3A0] hover:text-white'
                 }`}
               >
@@ -583,7 +583,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                         className={
                           song.isAvailable
                             ? 'text-emerald-400 font-medium'
-                            : 'text-[#E5C92A] font-medium'
+                            : 'text-accent font-medium'
                         }
                       >
                         {song.isAvailable
@@ -599,7 +599,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleRelease(song)}
-                        className="px-3 py-2 min-h-[38px] rounded-lg bg-[#E5C92A]/15 text-[#E5C92A] hover:bg-[#E5C92A] hover:text-[#0A0A0C] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                        className="px-3 py-2 min-h-[38px] rounded-lg bg-accent/15 text-accent hover:bg-accent hover:text-accent-ink text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                       >
                         <Unlock className="w-3.5 h-3.5" />
                         Liberar
@@ -665,7 +665,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
         >
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-md bg-[#141418] border border-white/12 rounded-2xl p-6 space-y-4"
+            className="w-full max-w-md bg-surface border border-white/12 rounded-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h4 className="font-display text-2xl font-bold text-white">Editar canción</h4>
@@ -687,7 +687,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                   maxLength={140}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -699,7 +699,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                   maxLength={120}
                   value={editArtist}
                   onChange={(e) => setEditArtist(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -709,7 +709,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                   <select
                     value={editLanguage}
                     onChange={(e) => setEditLanguage(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
                   >
                     {LANGUAGE_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -724,7 +724,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
                   <select
                     value={editGenre}
                     onChange={(e) => setEditGenre(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-[#E5C92A] focus:outline-none"
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0B0B0E] border border-white/10 text-sm text-white focus:border-accent focus:outline-none"
                   >
                     {GENRE_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -747,7 +747,7 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
               <button
                 type="submit"
                 disabled={savingEdit}
-                className="flex-1 min-h-[44px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 min-h-[44px] rounded-xl bg-accent text-accent-ink text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 {savingEdit && <Loader2 className="w-4 h-4 animate-spin" />}
                 Guardar cambios

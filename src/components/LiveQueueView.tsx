@@ -51,17 +51,17 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Karaoke Blocks Live Availability (moved from main screen to Waiting List view) */}
-      <section className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <section className="bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#E5C92A]" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-accent" aria-hidden="true" />
             <h2 className="font-display text-xl font-bold tracking-wide text-[#F5F5F2]">
               Bloques habilitados
             </h2>
           </div>
           <span
             className={`text-xs font-semibold ${
-              allBlocksFull ? 'text-amber-300' : 'text-[#E5C92A]'
+              allBlocksFull ? 'text-amber-300' : 'text-accent'
             }`}
           >
             {nextAvailableBlock
@@ -80,14 +80,14 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                 b.isFull
                   ? 'bg-white/[0.02] border-white/8 text-[#8C8C96]'
                   : nextAvailableBlock?.blockNumber === b.blockNumber
-                    ? 'bg-[#0B0B0E] border-[#E5C92A]/45 text-white'
+                    ? 'bg-[#0B0B0E] border-accent/45 text-white'
                     : 'bg-[#0B0B0E] border-white/8 text-[#D1D1CC]'
               }`}
             >
               <span className="text-xs font-semibold">Bloque {b.blockNumber}</span>
               <span
                 className={`font-mono text-xs font-bold tabular-nums ${
-                  b.isFull ? 'text-amber-400' : 'text-[#E5C92A]'
+                  b.isFull ? 'text-amber-400' : 'text-accent'
                 }`}
               >
                 {b.usedSlots}/{b.maxSlots}
@@ -101,9 +101,9 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
         {/* Main Live Stage & Waiting Queue */}
         <div className="lg:col-span-8 space-y-6">
           {/* On Stage Spotlight */}
-          <section className="bg-[#141418]/92 backdrop-blur-md border border-[#E5C92A]/35 rounded-2xl p-5 sm:p-6 space-y-4">
+          <section className="bg-surface/92 backdrop-blur-md border border-accent/35 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-2xl font-bold tracking-wide text-[#E5C92A]">
+              <h2 className="font-display text-2xl font-bold tracking-wide text-accent">
                 En escenario ahora
               </h2>
               <span className="text-xs font-mono text-[#A3A3A0] tabular-nums">
@@ -127,7 +127,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                   <button
                     type="button"
                     onClick={onGoToCatalog}
-                    className="px-4 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] text-xs font-bold whitespace-nowrap shrink-0 hover:bg-[#F2DA44] transition-colors cursor-pointer"
+                    className="px-4 py-2.5 min-h-[44px] rounded-xl bg-accent text-accent-ink text-xs font-bold whitespace-nowrap shrink-0 hover:bg-accent-hover transition-colors cursor-pointer"
                   >
                     Elegir canción
                   </button>
@@ -138,10 +138,10 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                 {singing.map((entry) => (
                   <div
                     key={entry.id}
-                    className="bg-[#0B0B0E] border border-[#E5C92A]/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="bg-[#0B0B0E] border border-accent/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="min-w-0 space-y-1">
-                      <p className="text-xs font-semibold text-[#E5C92A]">
+                      <p className="text-xs font-semibold text-accent">
                         Interpretando en vivo · Bloque {entry.blockNumber}
                         {myTurnIds.includes(entry.id) ? ' · Tu turno' : ''}
                       </p>
@@ -162,12 +162,12 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                             singerName: entry.singerName,
                           })
                         }
-                        className="flex-1 sm:flex-none px-4 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] hover:bg-[#F2DA44] text-[#0A0A0C] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        className="flex-1 sm:flex-none px-4 py-2.5 min-h-[44px] rounded-xl bg-accent hover:bg-accent-hover text-accent-ink text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <FileText className="w-4 h-4" aria-hidden="true" />
                         Ver letra
                       </button>
-                      <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#E5C92A]/15 text-[#E5C92A] items-center justify-center shrink-0">
+                      <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-accent/15 text-accent items-center justify-center shrink-0">
                         <Mic2 className="w-5 h-5" aria-hidden="true" />
                       </div>
                     </div>
@@ -178,7 +178,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
           </section>
 
           {/* Waiting List */}
-          <section className="bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
+          <section className="bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-[#F5F5F2]">
                 Lista de espera
@@ -202,7 +202,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                 <button
                   type="button"
                   onClick={onGoToCatalog}
-                  className="mt-2 inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded-xl bg-[#E5C92A] text-[#0A0A0C] font-bold text-xs hover:bg-[#F2DA44] transition-colors cursor-pointer"
+                  className="mt-2 inline-flex items-center justify-center px-5 py-2.5 min-h-[44px] rounded-xl bg-accent text-accent-ink font-bold text-xs hover:bg-accent-hover transition-colors cursor-pointer"
                 >
                   Ir al catálogo
                 </button>
@@ -215,13 +215,13 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                     <li
                       key={entry.id}
                       className={`px-4 sm:px-5 py-4 flex items-center gap-4 ${
-                        isMine ? 'bg-[#E5C92A]/[0.07]' : ''
+                        isMine ? 'bg-accent/[0.07]' : ''
                       }`}
                     >
                       <div
                         className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono text-sm font-bold tabular-nums shrink-0 ${
                           idx === 0
-                            ? 'bg-[#E5C92A] text-[#0A0A0C]'
+                            ? 'bg-accent text-accent-ink'
                             : 'bg-white/6 text-[#D1D1CC]'
                         }`}
                       >
@@ -234,7 +234,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                             {entry.singerName}
                           </p>
                           {isMine && (
-                            <span className="text-xs font-semibold text-[#E5C92A] whitespace-nowrap">
+                            <span className="text-xs font-semibold text-accent whitespace-nowrap">
                               · Tu turno
                             </span>
                           )}
@@ -259,7 +259,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
                             })
                           }
                           aria-label={`Ver letra de ${entry.songTitle}`}
-                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-[#E5C92A]/15 border border-white/8 text-[#D1D1CC] hover:text-[#E5C92A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-accent/15 border border-white/8 text-[#D1D1CC] hover:text-accent text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Letra</span>
@@ -274,7 +274,7 @@ export const LiveQueueView: React.FC<LiveQueueViewProps> = ({
         </div>
 
         {/* Right Column: Recently Performed */}
-        <aside className="lg:col-span-4 bg-[#141418]/92 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
+        <aside className="lg:col-span-4 bg-surface/92 backdrop-blur-md border border-white/10 rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between gap-2">
             <h3 className="font-display text-lg font-bold tracking-wide text-[#F5F5F2]">
               Ya interpretadas
