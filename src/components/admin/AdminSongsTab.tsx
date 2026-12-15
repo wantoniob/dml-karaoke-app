@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Database,
+  Download,
   Edit3,
   FileText,
   Loader2,
@@ -251,6 +252,41 @@ export const AdminSongsTab: React.FC<AdminSongsTabProps> = ({
     }
   };
 
+  const handleDownloadMarkdown = () => {
+    const sourceSongs = realDbSongs.length > 0 ? realDbSongs : songs;
+    if (sourceSongs.length === 0) {
+      setFeedback({ type: 'err', text: 'No hay canciones para descargar.' });
+      return;
+    }
+
+    const esc = (val: string) => val.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+    const lines = [
+      '# Catálogo de Canciones',
+      '',
+      '| Canción | Artista | Idioma | Género |',
+      '| --- | --- | --- | --- |',
+      ...sourceSongs.map(
+        (s) => `| ${esc(s.title)} | ${esc(s.artist)} | ${esc(s.language)} | ${esc(s.genre)} |`
+      ),
+      '',
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'catalogo-canciones.md';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setFeedback({
+      type: 'ok',
+      text: `Archivo catalogo-canciones.md descargado (${sourceSongs.length} canciones).`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       {feedback && (
@@ -445,6 +481,15 @@ CREEP,RADIOHEAD,INGLES,Rock Alternativo`}
               {importMode === 'replace'
                 ? 'Subir CSV / Markdown (Reemplazar)'
                 : 'Subir archivo CSV o Markdown'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadMarkdown}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white/6 hover:bg-white/12 border border-white/10 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-accent" />
+              Descargar catálogo en Markdown (.md)
             </button>
 
             <button
